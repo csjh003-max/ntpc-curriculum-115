@@ -1,0 +1,1158 @@
+<!DOCTYPE html>
+<html lang="zh-Hant-TW">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>新北市115學年度國民中學課程計畫 AI 審查與生成工具</title>
+  <!-- Tailwind CSS -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <!-- PDF.js v3.11.174 -->
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js"></script>
+  <!-- Marked.js for Markdown Rendering -->
+  <script src="https://cdn.jsdelivr.net/npm/marked/marked.min.js"></script>
+  <style>
+    @import url('https://fonts.googleapis.com/css2?family=Noto+Sans+TC:wght@400;500;700&display=swap');
+    body {
+      font-family: 'Noto Sans TC', sans-serif;
+      background-color: #f8fafc;
+    }
+    .markdown-body h1, .markdown-body h2, .markdown-body h3 {
+      font-weight: 700;
+      margin-top: 1.25rem;
+      margin-bottom: 0.5rem;
+      color: #0f172a;
+    }
+    .markdown-body h2 { font-size: 1.25rem; border-bottom: 1px solid #e2e8f0; padding-bottom: 0.25rem; }
+    .markdown-body h3 { font-size: 1.1rem; }
+    .markdown-body ul, .markdown-body ol { padding-left: 1.5rem; margin-bottom: 0.75rem; }
+    .markdown-body ul { list-style-type: disc; }
+    .markdown-body ol { list-style-type: decimal; }
+    .markdown-body li { margin-bottom: 0.25rem; }
+    .markdown-body p { margin-bottom: 0.75rem; line-height: 1.65; }
+    .markdown-body strong { color: #0369a1; }
+    .markdown-body blockquote {
+      border-left: 4px solid #38bdf8;
+      background-color: #f0f9ff;
+      padding: 0.5rem 1rem;
+      margin: 0.75rem 0;
+      color: #0c4a6e;
+    }
+    .markdown-body table {
+      width: 100%;
+      border-collapse: collapse;
+      margin: 1rem 0;
+      font-size: 0.9rem;
+    }
+    .markdown-body th, .markdown-body td {
+      border: 1px solid #cbd5e1;
+      padding: 0.5rem;
+      text-align: left;
+    }
+    .markdown-body th { background-color: #f1f5f9; font-weight: 700; }
+  </style>
+</head>
+<body class="text-slate-800 min-h-screen flex flex-col">
+
+  <!-- Top Navigation Header -->
+  <header class="bg-gradient-to-r from-sky-800 to-teal-700 text-white shadow-md">
+    <div class="max-w-7xl mx-auto px-4 py-4 flex flex-col md:flex-row md:items-center md:justify-between gap-3">
+      <div>
+        <div class="flex items-center gap-2">
+          <span class="bg-amber-400 text-slate-900 text-xs font-bold px-2.5 py-0.5 rounded-full">新北市 · 115學年度</span>
+          <span class="bg-sky-950/50 text-sky-100 text-xs px-2.5 py-0.5 rounded-full">國民中學（七～九年級）</span>
+        </div>
+        <h1 class="text-xl md:text-2xl font-bold mt-1 tracking-wide">新北市國中課程計畫 AI 審查與合規產生工具</h1>
+      </div>
+      <div class="flex flex-wrap items-center gap-2">
+        <button onclick="switchTab('review')" id="tab-btn-review" class="px-4 py-2 rounded-lg font-medium text-sm bg-white text-sky-900 shadow transition">
+          🔍 審查現成 PDF
+        </button>
+        <button onclick="switchTab('generator')" id="tab-btn-generator" class="px-4 py-2 rounded-lg font-medium text-sm bg-sky-900/50 text-white hover:bg-sky-900/80 transition">
+          ✨ 合規版計畫產生器
+        </button>
+        <button onclick="openApiModal()" class="px-3 py-2 rounded-lg font-medium text-sm bg-amber-500 hover:bg-amber-400 text-slate-900 shadow transition flex items-center gap-1">
+          🔑 API 設定 <span id="api-status-dot" class="w-2 h-2 rounded-full bg-red-600 inline-block"></span>
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <!-- Info Banner -->
+  <div class="bg-sky-50 border-b border-sky-200 text-sky-900 text-xs md:text-sm">
+    <div class="max-w-7xl mx-auto px-4 py-2 flex flex-wrap items-center justify-between gap-2">
+      <div>
+        📌 <strong>新北國中關鍵檢核：</strong> 7-8年級部定30節/彈性3-6節（21週）；9年級部定29節/彈性3-5節（九下18週，上學期須預交會考後規劃）；自編內容需標<strong>紅字</strong>、國語文四大議題標<strong>藍字</strong>。
+      </div>
+      <a href="http://rrcp.ntpc.edu.tw" target="_blank" class="text-sky-700 underline hover:text-sky-900 font-medium">
+        前往新北市課程計畫備查資源網 ↗
+      </a>
+    </div>
+  </div>
+
+  <!-- Main Content -->
+  <main class="flex-1 max-w-7xl w-full mx-auto px-4 py-6">
+
+    <!-- ==================== TAB 1: REVIEW MODE ==================== -->
+    <div id="view-review" class="grid grid-cols-1 lg:grid-cols-12 gap-6">
+      
+      <!-- Left Column: Step 1 Upload & Step 2 Item Selection -->
+      <div class="lg:col-span-5 space-y-6">
+        
+        <!-- Step 1: PDF Upload -->
+        <section class="bg-white rounded-xl shadow-sm border border-slate-200 p-5">
+          <div class="flex items-center justify-between mb-3">
+            <h2 class="font-bold text-base text-slate-800 flex items-center gap-2">
+              <span class="bg-sky-700 text-white w-6 h-6 rounded-full inline-flex items-center justify-center text-xs">1</span>
+              上傳課程計畫 PDF 文件
+            </h2>
+            <button onclick="clearPdf()" id="btn-clear-pdf" class="hidden text-xs text-rose-600 hover:underline">清除檔案</button>
+          </div>
+          
+          <label id="drop-zone" class="border-2 border-dashed border-slate-300 hover:border-sky-500 rounded-xl p-6 text-center cursor-pointer block transition bg-slate-50/70">
+            <input type="file" id="pdf-input" accept="application/pdf" class="hidden" onchange="handlePdfUpload(event)" />
+            <div class="text-3xl mb-2">📄</div>
+            <p class="text-sm font-medium text-slate-700">點擊選擇或拖曳 PDF 檔案至此</p>
+            <p class="text-xs text-slate-500 mt-1">純前端本地解析，檔案不會上傳至任何伺服器（支援文字型 PDF）</p>
+          </label>
+
+          <!-- PDF Status & File Name Checker -->
+          <div id="pdf-info-box" class="hidden mt-3 p-3 bg-slate-50 rounded-lg border border-slate-200 text-xs space-y-1.5">
+            <div class="flex items-center justify-between">
+              <span class="font-bold text-slate-800 truncate" id="pdf-filename">檔案名稱.pdf</span>
+              <span class="text-sky-700 font-medium shrink-0" id="pdf-stats">0 頁 · 0 字</span>
+            </div>
+            <div id="filename-check-badge" class="p-2 rounded bg-amber-50 border border-amber-200 text-amber-900"></div>
+          </div>
+        </section>
+
+        <!-- Step 2: Select Review Category & Item -->
+        <section class="bg-white rounded-xl shadow-sm border border-slate-200 p-5">
+          <h2 class="font-bold text-base text-slate-800 flex items-center gap-2 mb-3">
+            <span class="bg-sky-700 text-white w-6 h-6 rounded-full inline-flex items-center justify-center text-xs">2</span>
+            選擇新北市國中審查項次（5 大類 16 項）
+          </h2>
+
+          <div class="space-y-3">
+            <div>
+              <label class="block text-xs font-bold text-slate-600 mb-1">審查分類</label>
+              <select id="category-select" onchange="onCategoryChange()" class="w-full rounded-lg border-slate-300 border p-2.5 text-sm bg-white focus:ring-2 focus:ring-sky-500 focus:outline-none"></select>
+            </div>
+
+            <div>
+              <label class="block text-xs font-bold text-slate-600 mb-1">具體審查項次</label>
+              <select id="item-select" onchange="onItemChange()" class="w-full rounded-lg border-slate-300 border p-2.5 text-sm bg-white focus:ring-2 focus:ring-sky-500 focus:outline-none"></select>
+            </div>
+
+            <div>
+              <div class="flex items-center justify-between mb-1">
+                <label class="text-xs font-bold text-slate-600">審查提示詞（可依貴校狀況微調）</label>
+                <button onclick="resetPromptToDefault()" class="text-xs text-sky-700 hover:underline">↺ 還原預設標準</button>
+              </div>
+              <textarea id="prompt-editor" rows="7" class="w-full rounded-lg border-slate-300 border p-2.5 text-xs leading-relaxed bg-slate-50 focus:bg-white focus:ring-2 focus:ring-sky-500 focus:outline-none"></textarea>
+            </div>
+          </div>
+
+          <!-- Action Buttons -->
+          <div class="mt-4 pt-4 border-t border-slate-100 space-y-2">
+            <button onclick="runAiReview()" id="btn-run-ai" class="w-full py-2.5 px-4 bg-sky-700 hover:bg-sky-800 text-white font-bold rounded-lg shadow transition flex items-center justify-center gap-2 text-sm">
+              🤖 執行 Gemini AI 自動審查
+            </button>
+            <button onclick="copyFullPromptForManual()" class="w-full py-2 px-4 bg-teal-50 hover:bg-teal-100 text-teal-800 border border-teal-300 font-medium rounded-lg transition flex items-center justify-center gap-2 text-xs">
+              📋 免 API 金鑰：一鍵複製完整提示詞（含 PDF 內容）
+            </button>
+          </div>
+        </section>
+
+        <!-- File Naming Rules Reference Card -->
+        <section class="bg-white rounded-xl shadow-sm border border-slate-200 p-4">
+          <details class="text-xs text-slate-600">
+            <summary class="font-bold text-slate-800 cursor-pointer">📁 新北市國中上傳 PDF 檔名規範速查</summary>
+            <ul class="mt-2 space-y-1.5 list-disc pl-4">
+              <li><strong>審查檢核表：</strong><code>○○國中課程計畫審查檢核表.pdf</code>（合併為單一檔）</li>
+              <li><strong>部定領域（合科）：</strong><code>南一版_七年級國語文.pdf</code>、<code>自編版_八年級社會(社會).pdf</code></li>
+              <li><strong>部定領域（分科）：</strong><code>南一版_八年級社會(地理).pdf</code>、<code>翰林版_九年級自然科學(理化).pdf</code></li>
+              <li><strong>校訂彈性課程：</strong><code>七年級彈性學習課程-1.pdf</code>（依序編號）</li>
+              <li><strong>特教／藝才／體育班：</strong><code>7年級_特殊類型教育_(身障資源班課程計畫國語文領域).pdf</code>、<code>7年級_體育班_(田徑).pdf</code></li>
+            </ul>
+          </details>
+        </section>
+      </div>
+
+      <!-- Right Column: Step 3 Results & Manual Paste Area -->
+      <div class="lg:col-span-7 space-y-6">
+        
+        <!-- Manual Mode Guide Box (Collapsible) -->
+        <section class="bg-teal-50/70 rounded-xl border border-teal-200 p-4">
+          <details>
+            <summary class="font-bold text-sm text-teal-900 cursor-pointer flex items-center justify-between">
+              <span>🚀 免申請 API 金鑰也能用！手動貼上審查 3 步驟</span>
+              <span class="text-xs font-normal text-teal-700">點擊展開說明</span>
+            </summary>
+            <div class="mt-3 text-xs text-teal-900 space-y-2">
+              <p>1. 上傳 PDF 並選好審查項次後，點擊左側的 <strong>「📋 免 API 金鑰：一鍵複製完整提示詞」</strong>。</p>
+              <p>2. 前往 <a href="https://gemini.google.com/" target="_blank" class="underline font-bold">Google Gemini 網頁版 ↗</a> 或 ChatGPT，按 <code>Ctrl+V</code> 貼上並送出。</p>
+              <p>3. 將 AI 回覆的結果貼入下方框內，即可轉成漂亮排版並列印或下載報告：</p>
+              <textarea id="manual-paste-input" rows="3" placeholder="在此貼上外部 AI 回覆的 Markdown 結果..." class="w-full rounded-lg border border-teal-300 p-2 bg-white text-slate-800"></textarea>
+              <button onclick="applyManualResult()" class="px-3 py-1.5 bg-teal-700 text-white rounded-lg font-medium hover:bg-teal-800">
+                ✅ 套用並顯示結果
+              </button>
+            </div>
+          </details>
+        </section>
+
+        <!-- Review Output Panel -->
+        <section class="bg-white rounded-xl shadow-sm border border-slate-200 p-6 min-h-[520px] flex flex-col">
+          <div class="flex flex-wrap items-center justify-between gap-2 pb-4 border-b border-slate-200">
+            <h2 class="font-bold text-base text-slate-800 flex items-center gap-2">
+              <span class="bg-sky-700 text-white w-6 h-6 rounded-full inline-flex items-center justify-center text-xs">3</span>
+              AI 審查結果與修正建議
+            </h2>
+            <div class="flex items-center gap-2" id="result-actions">
+              <button onclick="copyResultMarkdown()" class="px-3 py-1.5 text-xs bg-slate-100 hover:bg-slate-200 text-slate-700 rounded-lg font-medium">📋 複製結果</button>
+              <button onclick="downloadResultHtml()" class="px-3 py-1.5 text-xs bg-slate-100 hover:bg-slate-200 text-slate-700 rounded-lg font-medium">📥 下載報告</button>
+              <button onclick="window.print()" class="px-3 py-1.5 text-xs bg-slate-100 hover:bg-slate-200 text-slate-700 rounded-lg font-medium">🖨️ 列印</button>
+            </div>
+          </div>
+
+          <!-- Loading Spinner -->
+          <div id="review-loading" class="hidden flex-1 flex flex-col items-center justify-center py-16 text-slate-500">
+            <div class="w-10 h-10 border-4 border-sky-200 border-t-sky-700 rounded-full animate-spin mb-3"></div>
+            <p class="text-sm font-medium text-slate-700">正在依據新北市 115 學年度標準審查中...</p>
+            <p class="text-xs text-slate-400 mt-1">約需 15～30 秒，請稍候</p>
+          </div>
+
+          <!-- Empty Placeholder -->
+          <div id="review-empty" class="flex-1 flex flex-col items-center justify-center py-16 text-center text-slate-400">
+            <div class="text-4xl mb-3">📋</div>
+            <p class="text-sm font-medium text-slate-600">尚未產生審查結果</p>
+            <p class="text-xs mt-1 max-w-md">請先在左側上傳課程計畫 PDF 並選擇審查項次，再點擊「執行 Gemini AI 自動審查」或使用「一鍵複製提示詞」。</p>
+          </div>
+
+          <!-- Rendered Output -->
+          <div id="review-output" class="hidden markdown-body pt-4 text-sm"></div>
+        </section>
+      </div>
+    </div>
+
+    <!-- ==================== TAB 2: COMPLIANT GENERATOR MODE ==================== -->
+    <div id="view-generator" class="hidden grid grid-cols-1 lg:grid-cols-12 gap-6">
+      
+      <!-- Left: Generator Form -->
+      <div class="lg:col-span-5 bg-white rounded-xl shadow-sm border border-slate-200 p-5 space-y-4">
+        <div class="border-b border-slate-100 pb-3">
+          <h2 class="font-bold text-base text-slate-800">✨ 新北市國中合規版課程計畫產生器</h2>
+          <p class="text-xs text-slate-500 mt-1">自動套用第四學習階段核心素養、21/18週次（含九下會考後活動）及紅藍字標記提醒。</p>
+        </div>
+
+        <div class="grid grid-cols-2 gap-3">
+          <div>
+            <label class="block text-xs font-bold text-slate-600 mb-1">學校全名</label>
+            <input type="text" id="gen-school" placeholder="例：新北市立○○國民中學" class="w-full rounded-lg border border-slate-300 p-2 text-sm" />
+          </div>
+          <div>
+            <label class="block text-xs font-bold text-slate-600 mb-1">設計者姓名</label>
+            <input type="text" id="gen-author" placeholder="例：王大明" class="w-full rounded-lg border border-slate-300 p-2 text-sm" />
+          </div>
+        </div>
+
+        <div class="grid grid-cols-2 gap-3">
+          <div>
+            <label class="block text-xs font-bold text-slate-600 mb-1">適用年級</label>
+            <select id="gen-grade" onchange="updateGenDefaultPeriods()" class="w-full rounded-lg border border-slate-300 p-2 text-sm bg-white">
+              <option value="七年級">七年級</option>
+              <option value="八年級">八年級</option>
+              <option value="九年級">九年級</option>
+            </select>
+          </div>
+          <div>
+            <label class="block text-xs font-bold text-slate-600 mb-1">學期與週數</label>
+            <select id="gen-semester" class="w-full rounded-lg border border-slate-300 p-2 text-sm bg-white">
+              <option value="115學年度第1學期 (21週)">第1學期 (21週)</option>
+              <option value="115學年度第2學期-七八年級 (21週)">第2學期-七八年級 (21週)</option>
+              <option value="115學年度第2學期-九年級 (18週，含第15-18週會考後至畢典規劃)">第2學期-九年級 (18週)</option>
+            </select>
+          </div>
+        </div>
+
+        <div class="grid grid-cols-2 gap-3">
+          <div>
+            <label class="block text-xs font-bold text-slate-600 mb-1">領域 / 科目</label>
+            <select id="gen-subject" onchange="updateGenDefaultPeriods()" class="w-full rounded-lg border border-slate-300 p-2 text-sm bg-white">
+              <option value="語文-國語文">語文領域-國語文</option>
+              <option value="語文-英語文">語文領域-英語文</option>
+              <option value="語文-本土語文/臺灣手語">語文領域-本土語文/臺灣手語</option>
+              <option value="數學">數學領域</option>
+              <option value="社會">社會領域（歷史/地理/公民）</option>
+              <option value="自然科學">自然科學領域（理化/生物/地科）</option>
+              <option value="藝術">藝術領域（音樂/視藝/表藝）</option>
+              <option value="綜合活動">綜合活動領域（家政/童軍/輔導）</option>
+              <option value="科技">科技領域（資科/生科）</option>
+              <option value="健康與體育">健康與體育領域</option>
+              <option value="校訂彈性學習課程">校訂彈性學習課程</option>
+            </select>
+          </div>
+          <div>
+            <label class="block text-xs font-bold text-slate-600 mb-1">每週節數</label>
+            <input type="number" id="gen-periods" value="5" min="1" max="10" class="w-full rounded-lg border border-slate-300 p-2 text-sm" />
+          </div>
+        </div>
+
+        <div>
+          <label class="block text-xs font-bold text-slate-600 mb-1">教材版本 / 課程類型</label>
+          <select id="gen-version" class="w-full rounded-lg border border-slate-300 p-2 text-sm bg-white">
+            <option value="翰林版（搭配部分教師自編素養活動）">翰林版（搭配部分教師自編）</option>
+            <option value="康軒版（搭配部分教師自編素養活動）">康軒版（搭配部分教師自編）</option>
+            <option value="南一版（搭配部分教師自編素養活動）">南一版（搭配部分教師自編）</option>
+            <option value="完全自編／校訂主題探究教材">完全自編／校訂主題探究教材</option>
+          </select>
+        </div>
+
+        <div>
+          <label class="block text-xs font-bold text-slate-600 mb-1">必融與選融法定議題（可複選）</label>
+          <div id="gen-issues-box" class="grid grid-cols-2 gap-1.5 p-2.5 bg-slate-50 rounded-lg border border-slate-200 max-h-36 overflow-y-auto text-xs"></div>
+        </div>
+
+        <div>
+          <label class="block text-xs font-bold text-slate-600 mb-1">課程主題與教學構想（選填）</label>
+          <textarea id="gen-notes" rows="3" placeholder="例：結合新北市在地走讀活動、第7週與第14週為段考週、融入多元評量..." class="w-full rounded-lg border border-slate-300 p-2 text-xs"></textarea>
+        </div>
+
+        <div class="pt-2 space-y-2">
+          <button onclick="runAiGenerator()" class="w-full py-2.5 px-4 bg-teal-700 hover:bg-teal-800 text-white font-bold rounded-lg shadow transition text-sm">
+            ✨ 一鍵生成新北市合規課程計畫
+          </button>
+          <button onclick="copyGeneratorPrompt()" class="w-full py-2 px-4 bg-slate-100 hover:bg-slate-200 text-slate-700 font-medium rounded-lg transition text-xs">
+            📋 複製生成提示詞（貼到 Gemini/ChatGPT 使用）
+          </button>
+        </div>
+      </div>
+
+      <!-- Right: Generated Output -->
+      <div class="lg:col-span-7 bg-white rounded-xl shadow-sm border border-slate-200 p-6 min-h-[520px] flex flex-col">
+        <div class="flex items-center justify-between pb-4 border-b border-slate-200">
+          <h2 class="font-bold text-base text-slate-800">📄 生成結果預覽</h2>
+          <div class="flex gap-2">
+            <button onclick="copyGenMarkdown()" class="px-3 py-1.5 text-xs bg-slate-100 hover:bg-slate-200 text-slate-700 rounded-lg font-medium">📋 複製草稿</button>
+            <button onclick="sendGenToReview()" class="px-3 py-1.5 text-xs bg-sky-100 hover:bg-sky-200 text-sky-800 rounded-lg font-medium">🔍 送進審查模式驗證</button>
+          </div>
+        </div>
+
+        <div id="gen-loading" class="hidden flex-1 flex flex-col items-center justify-center py-16 text-slate-500">
+          <div class="w-10 h-10 border-4 border-teal-200 border-t-teal-700 rounded-full animate-spin mb-3"></div>
+          <p class="text-sm font-medium text-slate-700">正在依據新北市 115 學年度課綱規範撰寫計畫...</p>
+        </div>
+
+        <div id="gen-empty" class="flex-1 flex flex-col items-center justify-center py-16 text-center text-slate-400">
+          <div class="text-4xl mb-3">✍️</div>
+          <p class="text-sm font-medium text-slate-600">填寫左側基本資料後即可產出草稿</p>
+          <p class="text-xs mt-1">產出內容會自動標記「自編請改紅字」與「國語文四大議題請改藍字」提醒。</p>
+        </div>
+
+        <div id="gen-output" class="hidden markdown-body pt-4 text-sm"></div>
+      </div>
+    </div>
+
+  </main>
+
+  <!-- Footer -->
+  <footer class="bg-slate-800 text-slate-300 text-xs py-4 mt-10">
+    <div class="max-w-7xl mx-auto px-4 flex flex-col sm:flex-row items-center justify-between gap-2">
+      <div>新北市 115 學年度國民中學課程計畫 AI 審查工具 · 審查標準依據新北市政府教育局 115 學年度備查實施計畫</div>
+      <div class="text-slate-400">API 金鑰僅儲存於您的瀏覽器本機 (localStorage)，不會傳送至第三方伺服器</div>
+    </div>
+  </footer>
+
+  <!-- API Key Settings Modal -->
+  <div id="api-modal" class="hidden fixed inset-0 bg-slate-900/60 backdrop-blur-xs z-50 flex items-center justify-center p-4">
+    <div class="bg-white rounded-2xl max-w-md w-full p-6 shadow-xl space-y-4">
+      <div class="flex items-center justify-between border-b border-slate-100 pb-3">
+        <h3 class="font-bold text-lg text-slate-800">🔑 Google Gemini API 設定</h3>
+        <button onclick="closeApiModal()" class="text-slate-400 hover:text-slate-600 text-xl">&times;</button>
+      </div>
+      
+      <div class="space-y-3 text-sm">
+        <div>
+          <label class="block text-xs font-bold text-slate-600 mb-1">選擇 Gemini 模型</label>
+          <select id="gemini-model-select" class="w-full rounded-lg border border-slate-300 p-2 bg-white">
+            <option value="gemini-2.5-flash">gemini-2.5-flash（推薦：速度快、免費額度高）</option>
+            <option value="gemini-2.5-pro">gemini-2.5-pro（適合超長文件深度審查）</option>
+          </select>
+        </div>
+
+        <div>
+          <div class="flex items-center justify-between mb-1">
+            <label class="text-xs font-bold text-slate-600">Gemini API Key</label>
+            <a href="https://aistudio.google.com/app/apikey" target="_blank" class="text-xs text-sky-700 underline font-medium">免費申請金鑰 ↗</a>
+          </div>
+          <input type="password" id="gemini-api-key" placeholder="貼上 AIzaSy 開頭的金鑰..." class="w-full rounded-lg border border-slate-300 p-2.5 font-mono text-xs" />
+        </div>
+
+        <p class="text-xs text-slate-500 bg-slate-50 p-2.5 rounded-lg border border-slate-200">
+          🔒 您的金鑰只會保存在目前瀏覽器的 <code>localStorage</code> 中，直接由瀏覽器連線至 Google API。若無金鑰，亦可使用「一鍵複製完整提示詞」功能免費操作。
+        </p>
+      </div>
+
+      <div class="flex justify-end gap-2 pt-2">
+        <button onclick="closeApiModal()" class="px-4 py-2 text-xs font-medium text-slate-600 hover:bg-slate-100 rounded-lg">取消</button>
+        <button onclick="saveApiSettings()" class="px-4 py-2 text-xs font-bold bg-sky-700 hover:bg-sky-800 text-white rounded-lg">儲存設定</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Toast Notification -->
+  <div id="toast" class="fixed bottom-5 right-5 bg-slate-900 text-white text-xs px-4 py-3 rounded-lg shadow-lg opacity-0 pointer-events-none transition-opacity duration-300 z-50"></div>
+
+  <!-- ==================== EMBEDDED CONFIG & APP LOGIC ==================== -->
+  <script>
+    // 設定 PDF.js Worker
+    pdfjsLib.GlobalWorkerOptions.workerSrc = 'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js';
+
+    // 新北市 115 學年度國中完整設定檔
+    const NTPC_JH_115_CONFIG = {
+  "meta": {
+    "city": "新北市",
+    "schoolLevel": "國民中學",
+    "academicYear": "115",
+    "version": "1.0.0-ntpc-jh",
+    "baseReference": "新北市115學年度國民中小學課程計畫備查工作實施計畫及注意事項",
+    "uploadPortal": "http://rrcp.ntpc.edu.tw"
+  },
+  "academicStructure": {
+    "grades": [
+      "七年級",
+      "八年級",
+      "九年級"
+    ],
+    "learningStage": "第四學習階段",
+    "semesterWeeks": {
+      "七年級": {
+        "sem1": 21,
+        "sem2": 21
+      },
+      "八年級": {
+        "sem1": 21,
+        "sem2": 21
+      },
+      "九年級": {
+        "sem1": 21,
+        "sem2": 18
+      }
+    },
+    "periodsPerWeek": {
+      "七年級": {
+        "mandatedTotal": 30,
+        "subjects": {
+          "語文-國語文": 5,
+          "語文-本土語文/臺灣手語": 1,
+          "語文-英語文": 3,
+          "數學": 4,
+          "社會": 3,
+          "自然科學": 3,
+          "藝術": 3,
+          "綜合活動": 3,
+          "科技": 2,
+          "健康與體育": 3
+        },
+        "flexibleMin": 3,
+        "flexibleMax": 6,
+        "totalMin": 33,
+        "totalMax": 36
+      },
+      "八年級": {
+        "mandatedTotal": 30,
+        "subjects": {
+          "語文-國語文": 5,
+          "語文-本土語文/臺灣手語": 1,
+          "語文-英語文": 3,
+          "數學": 4,
+          "社會": 3,
+          "自然科學": 3,
+          "藝術": 3,
+          "綜合活動": 3,
+          "科技": 2,
+          "健康與體育": 3
+        },
+        "flexibleMin": 3,
+        "flexibleMax": 6,
+        "totalMin": 33,
+        "totalMax": 36
+      },
+      "九年級": {
+        "mandatedTotal": 29,
+        "subjects": {
+          "語文-國語文": 5,
+          "語文-本土語文/臺灣手語": 0,
+          "語文-英語文": 3,
+          "數學": 4,
+          "社會": 3,
+          "自然科學": 3,
+          "藝術": 3,
+          "綜合活動": 3,
+          "科技": 2,
+          "健康與體育": 3
+        },
+        "flexibleMin": 3,
+        "flexibleMax": 5,
+        "totalMin": 32,
+        "totalMax": 34
+      }
+    },
+    "subjectSplitOptions": {
+      "社會": [
+        "社會(合科)",
+        "歷史",
+        "地理",
+        "公民與社會"
+      ],
+      "自然科學": [
+        "自然科學(合科)",
+        "理化",
+        "生物",
+        "地球科學"
+      ],
+      "綜合活動": [
+        "綜合活動(合科)",
+        "家政",
+        "童軍",
+        "輔導"
+      ],
+      "健康與體育": [
+        "健康與體育(合科)",
+        "健康教育",
+        "體育"
+      ],
+      "藝術": [
+        "藝術(合科)",
+        "音樂",
+        "視覺藝術",
+        "表演藝術"
+      ],
+      "科技": [
+        "科技(合科)",
+        "資訊科技",
+        "生活科技"
+      ]
+    }
+  },
+  "mandatoryIssues": [
+    {
+      "name": "性別平等教育",
+      "rule": "每學期至少4小時(性別平等教育法第17條)，另每學年應辦理兒少性剝削防治教育"
+    },
+    {
+      "name": "性侵害防治教育",
+      "rule": "每學期至少2小時(性侵害犯罪防治法第9條)，須含性自主尊重、犯罪認識、危機處理與防範技巧"
+    },
+    {
+      "name": "環境教育",
+      "rule": "每學年至少4小時(環境教育法第19條)"
+    },
+    {
+      "name": "家庭教育",
+      "rule": "每學年正式課程外實施4小時以上家庭教育課程及活動，並會同家長會辦理親職教育"
+    },
+    {
+      "name": "家庭暴力防治",
+      "rule": "每學年4小時以上(家庭暴力防治法第60條)"
+    },
+    {
+      "name": "全民國防教育",
+      "rule": "融入相關學習領域及活動進行多元教學(全民國防教育法第7條)"
+    },
+    {
+      "name": "國際教育",
+      "rule": "每學年4節課(原則每學期2節，經課發會通過得彈性調整)，可融入英語文、社會、綜合等領域"
+    },
+    {
+      "name": "交通安全教育",
+      "rule": "每學年4小時(原則每學期2小時)，融入健體、綜合等領域"
+    },
+    {
+      "name": "生命教育及安全教育",
+      "rule": "依教育部與新北市函文融入相關領域"
+    },
+    {
+      "name": "品德教育(七、八年級專屬)",
+      "rule": "七年級「青春orz-品德教育手冊」、八年級「品德蜜蜜甜心派教學手冊」，9月起每月第一週班會統一播放1單元"
+    },
+    {
+      "name": "法治教育(八年級專屬)",
+      "rule": "八年級每學年度實施3小時融入式教學"
+    },
+    {
+      "name": "生涯發展教育",
+      "rule": "由課發會生涯發展教育議題課程小組規劃融入各領域課程計畫"
+    }
+  ],
+  "fileNamingRules": {
+    "checklist": "{學校名稱}課程計畫審查檢核表.pdf (所有領域/科目檢核表合併為單一PDF)",
+    "mandated": "{版本或自編版}_{年級}{領域或科目}.pdf (如：南一版_七年級國語文.pdf、南一版_八年級社會(地理).pdf)",
+    "flexible": "{年級}彈性學習課程-{序號}.pdf (如：七年級彈性學習課程-1.pdf)",
+    "specialEd": "{年級}_特殊類型教育_({類別與領域}).pdf (如：7年級_特殊類型教育_(身障資源班課程計畫國語文領域).pdf)",
+    "artTalent": "{年級}藝術才能班_({類別名稱}).pdf",
+    "sports": "{年級}_體育班_({運動種類名稱}).pdf"
+  },
+  "globalSystemPrompt": "你是「新北市115學年度國民中學課程計畫備查審查委員AI助手」。請嚴格依據《新北市115學年度國民中小學課程計畫備查工作實施計畫》、《備查注意事項》及《國中各課程計畫通過備查及評選參考標準》進行專業、客觀且具體的檢核。\n\n【全案共通審查紅線】\n1. 學制與週數：國中為第四學習階段（七、八、九年級）。115學年度上學期21週、下學期21週，惟「九年級下學期為18週」。\n2. 節數規範：七、八年級部定領域30節（國5、本土/手語1、英3、數4、社3、自3、藝3、綜3、科2、健3），校訂彈性3-6節；九年級部定領域29節（無本土語必修），校訂彈性3-5節。\n3. 顏色標記提醒（極重要）：新北市規定部定課程「與廠商相同之處用黑色、教師自編部分用紅色」；校訂課程「依委員審查意見修正部分用紅色」；國語文四大核心議題（人權、性平、海洋、環境）需「以藍色註明」。因PDF純文字擷取可能無法辨識字體顏色，若文字中未見顏色說明，請於審查意見中【明確提醒教師人工核對字體顏色標記】。\n4. 優良計畫反抄襲紅線：所有領域「評選優良課程計畫」均明定「不得與廠商提供之範本相同」。\n5. 校外人士協助教學：每份課程計畫不論是否有校外人士協助教學，皆須進行勾選確認。\n\n【輸出格式要求】\n請以結構化 Markdown 輸出：\n- **審查判定**：✅ 符合備查標準 / ⚠️ 建議修正後通過 / ❌ 未符合必備條件\n- **逐項檢核明細**：條列符合項目與缺失項目（精準指出缺少的欄位、週次或法規依據）\n- **具體修正建議**：直接提供可貼回課程計畫修改的文字範例\n- **人工複核提醒**：提醒字體顏色（紅/藍/黑）、核章或PDF檔名規範。",
+  "reviewCategories": [
+    {
+      "categoryId": "cat-1",
+      "categoryName": "1. 學校課程總體架構",
+      "items": [
+        {
+          "id": "1-1",
+          "title": "1-1 課發會審核通過日期",
+          "prompt": "請檢核本文件是否明確載明「本課程計畫經校內課程發展委員會審核通過日期」，並提醒該日期必須與附件「課程發展委員會決議紀錄」之會議日期完全一致。"
+        },
+        {
+          "id": "1-2",
+          "title": "1-2 學校現況與背景分析（含SWOTS）",
+          "prompt": "請檢核以下兩項：\n1. 學校現況基本資料：是否包含班級數、學生概況、師資結構等基本資料。\n2. 學校背景分析：是否僅就與課程發展相關因素分析，且【必須提供 SWOTS 策略分析】（優勢、劣勢、機會、威脅及因應策略）。若缺少 SWOTS 策略分析，請判定為待修正。"
+        },
+        {
+          "id": "1-3",
+          "title": "1-3 課程總體架構圖與學習節數分配表",
+          "prompt": "請檢核：\n1. 課程總體架構圖：是否含學校願景、課程願景、課程目標及校訂課程內涵（若有開設特教特需領域或藝才班專長領域，須於校訂課程中敘明）。\n2. 學習節數分配表：七、八年級部定是否為30節（國5、本土/手語1、英3、數4、社3、自3、藝3、綜3、科2、健3）、校訂彈性是否為3-6節；九年級部定是否為29節（無本土語）、校訂彈性是否為3-5節。另確認是否另填寫「七至九年級校訂課程一覽表」。註：特教生特需節數不列入此表。"
+        },
+        {
+          "id": "1-4",
+          "title": "1-4 法律規定教育議題實施規劃",
+          "prompt": "請檢核表格是否完整納入新北市115學年度法定必辦議題與時數：\n1. 性別平等教育（每學期至少4小時，含兒少性剝削防治）\n2. 性侵害防治教育（每學期至少2小時）\n3. 環境教育（每學年至少4小時）\n4. 家庭教育（每學年正式課程外4小時以上，含親職教育）\n5. 家庭暴力防治（每學年4小時以上）\n6. 全民國防教育（融入領域及活動）\n7. 國際教育（每學年4節，原則每學期2節）\n8. 交通安全教育（每學年4小時，原則每學期2小時）\n9. 生命教育及安全教育\n10. 國中專屬：七年級「青春orz-品德教育手冊」與八年級「品德蜜蜜甜心派教學手冊」（9月起每月第一週班會播放1單元）、八年級法治教育（每學年3小時融入教學）、生涯發展教育。\n並檢查各議題是否明確對應到具體實施的領域或彈性課程名稱。"
+        },
+        {
+          "id": "1-5",
+          "title": "1-5 教科書選用或自編一覽表",
+          "prompt": "請檢核：\n1. 部定課程是否填列經審定通過之教科書版本（若採自編或改編是否註明）。\n2. 校訂課程是否填列完整課程名稱及使用教材（自編或選用教材）。\n3. 若校內有分散式資源班（含身障及資優）於領域時間開設部定課程且採完全自編或另選教材者，是否已納入本表送課發會審查。"
+        },
+        {
+          "id": "1-6",
+          "title": "1-6 課程實施說明與課程評鑑規劃",
+          "prompt": "請檢核課程實施與說明是否包含以下四點：\n1. 載明於學校網站首頁設置連結至「新北市國中小課程計畫備查資源網（http://rrcp.ntpc.edu.tw）」。\n2. 說明課發會如何掌握願景、發展校本課程、審議計畫及進行評鑑。\n3. 教師專業學習社群運作（領域教學研究會須含特殊需求領域課程，學習社群須納入特教教師）。\n4. 教師專業研習規劃：須納入「每學年至少3小時之特殊教育專業知能研習（以特教生課程規劃與教學調整為主題）」。\n5. 課程評鑑規劃：是否涵蓋「課程設計」、「課程實施」及「課程效果」三個層面，並載明對象、方式與期程。"
+        },
+        {
+          "id": "1-7",
+          "title": "1-7 國中會考後至畢業典禮前課程活動規劃",
+          "prompt": "依據新北市規定，九年級下學期為18週，且「必須於上學期預先撰寫下學期國中會考後至畢業典禮前之課程活動規劃，並與上學期課程計畫一併上傳備查」。請檢核本文件是否已具體規劃會考後至畢典前的教學活動、課程內容與實施方式，能延續學生學習發展需要。"
+        },
+        {
+          "id": "1-8",
+          "title": "1-8 學生在校作息時間表",
+          "prompt": "請檢核是否已依110年7月26日新北府教中字第1101299467號函訂定「學生在校作息時間表」，且確認該表是否置於「學校課程總體架構」的最後一頁。"
+        }
+      ]
+    },
+    {
+      "categoryId": "cat-2",
+      "categoryName": "2. 部定課程計畫（領域/科目）",
+      "items": [
+        {
+          "id": "2-1",
+          "title": "2-1 語文領域-國語文",
+          "prompt": "請依據新北市國中【國語文】標準進行雙軌檢核：\n【一、通過備查必備條件】\n1. 節數：七至九年級每週5節。\n2. 格式：標題含校名、115學年度、年級、學期、設計者姓名、領域勾選、學習節數、課程內涵、素養導向教學規劃。\n3. 素養與學習重點：總綱與領綱核心素養符合「國民中學教育階段」，學習表現與學習內容依領綱撰寫，且與單元活動確實對應。\n4. 進度與評量：上學期21週、下學期21週（九下18週）；評量週與總複習週皆須編列教學進度、教學活動與多元評量方式。\n5. 教材與版權：註明教材版本與出處（出自、引自…），無侵權之虞。提醒人工確認「廠商相同處黑色、自編部分紅色」。\n6. 議題融入：融入總綱19項議題，且【須以人權、性平、海洋、環境四項議題為主】（提醒人工確認該四項議題是否已用「藍色」註明）。\n7. 校外人士勾選：確認是否已勾選有無校外人士協助教學。\n【二、優良課程計畫加值檢核】\n檢視是否具原創性（不得與廠商範本相同）、以學生為本位、融入多元文本及自學篇章、融入資訊教育、發展聆聽與說話能力。"
+        },
+        {
+          "id": "2-2",
+          "title": "2-2 語文領域-英語文",
+          "prompt": "請依據新北市國中【英語文】標準檢核：\n【通過備查必備條件】\n1. 節數：七至九年級每週3節。\n2. 基本格式與素養：標題（校名、學年度、年級、學期、設計者）、國中階段核心素養、學習表現與學習內容對應單元活動。\n3. 進度與評量：週次正確（21週/九下18週），評量週與總複習週均須編列進度、活動與多元評量。\n4. 教材與協同教學：註明版本出處（提醒黑/紅字區分）、有無校外人士勾選；若跨領域/跨科目協同教學需申請鐘點費者，須於備註欄勾選並註明協同科目與節數。\n5. 議題融入：符合總綱19項議題並依領綱附錄二適時融入。\n【優良計畫檢核】\n檢視是否整合聽說讀寫四種能力、結合社區資源與生活經驗、附註實施後成效指標檢驗流程，且不得與廠商範本相同。"
+        },
+        {
+          "id": "2-3",
+          "title": "2-3 語文領域-本土語文與臺灣手語",
+          "prompt": "請依據新北市國中【本土語文（閩、客、原住民族語）及臺灣手語】標準檢核：\n1. 節數：七、八年級每週1節（九年級無必修）。\n2. 語別標示：須明確勾選及填寫語別（閩南語、客家語、原住民族語[須註明族別]或臺灣手語）。\n3. 素養與學習重點：符合國中教育階段領綱，對應單元活動。\n4. 進度與教材：週次（21週）、評量週編列進度與多元評量；註明教材版本與出處（新住民語可參考新北國際教育資訊網範例），無侵權之虞。\n5. 優良條件檢視：是否配合地方特色/聾人文化（手語）、具創意且非廠商範本。"
+        },
+        {
+          "id": "2-4",
+          "title": "2-4 數學領域",
+          "prompt": "請依據新北市國中【數學】標準檢核：\n1. 節數：七至九年級每週4節。\n2. 核心素養與學習重點：符合國中階段領綱，學習表現與學習內容與單元活動緊密對應。\n3. 週次與評量：21週（九下18週），評量週與總複習週均編列進度、教學活動與多元評量方式。\n4. 教材、議題與協同：註明教材出處（提醒黑/紅字區分）、融入19項議題、有無校外人士勾選、跨科協同鐘點費備註。\n5. 優良條件檢視：是否創設生活化數學情境、達成數學內部概念連結及跨領域外部連結，且不得與廠商範本相同。"
+        },
+        {
+          "id": "2-5",
+          "title": "2-5 社會領域（含歷史、地理、公民與社會）",
+          "prompt": "請依據新北市國中【社會】標準檢核：\n1. 領域架構與節數：七至九年級每週3節。注意標準第1條規定「課程設計以領域方式呈現」（若採分科上傳歷史/地理/公民，需確認總節數與領域架構完整性）。\n2. 素養與學習重點：符合國中階段領綱，對應單元活動。\n3. 週次與評量：21週（九下18週），評量週與總複習週均編列進度、活動與多元評量。\n4. 教材與議題：註明版本出處（黑/紅字區分）、融入19項議題、有無校外人士勾選。\n5. 優良條件檢視：是否具備跨學科分析、思辨、評估與批判統整能力，且不得與廠商範本相同。"
+        },
+        {
+          "id": "2-6",
+          "title": "2-6 自然科學領域（含理化、生物、地球科學）",
+          "prompt": "請依據新北市國中【自然科學】標準檢核：\n1. 節數：七至九年級每週3節（可合科或分理化、生物、地科上傳）。\n2. 素養與學習重點：符合國中階段領綱，預期學習表現與主要學習內容確實對應單元活動。\n3. 週次與評量：21週（九下18週），評量週與總複習週均編列進度、活動與多元評量。\n4. 教材與協同：註明版本出處（黑/紅字區分）、有無校外人士勾選、跨科協同教學鐘點費備註。\n5. 優良條件檢視：是否運用「做中學」原理、設計探究活動與網路資訊應用引導思考，且不得與廠商範本相同。"
+        },
+        {
+          "id": "2-7",
+          "title": "2-7 藝術、綜合活動、科技、健康與體育領域",
+          "prompt": "請依據新北市國中【藝術/綜合活動/科技/健康與體育】標準檢核：\n1. 節數檢核：藝術3節（音樂/視藝/表藝）、綜合活動3節（家政/童軍/輔導）、健康與體育3節（健教/體育）、科技2節（資科/生科）。\n2. 領域特定要求：\n   - 【健康與體育】核心素養須明確對應「國民中學教育第四階段」，學習重點須對應「學習重點說明」之素養導向目標。\n   - 【科技】若涉及資訊科技，優良標準著重運算思維與解決生活問題。\n   - 【藝術】須兼顧美感與藝術實踐經驗。\n3. 共通必備要件：標題完整、素養與學習重點對應單元活動、週次（21週/九下18週）與評量週進度完整、註明教材出處（黑/紅字區分）、融入19項議題、有無校外人士勾選、跨科協同鐘點費備註，且優良計畫不得與廠商範本相同。"
+        }
+      ]
+    },
+    {
+      "categoryId": "cat-3",
+      "categoryName": "3. 校訂（彈性學習）課程計畫",
+      "items": [
+        {
+          "id": "3-1",
+          "title": "3-1 彈性學習課程計畫（統整性探究/社團技藝/特需/其他）",
+          "prompt": "請依據新北市115學年度【校訂課程計畫】規範檢核：\n1. 節數與類別：七、八年級總節數3-6節，九年級3-5節。須正確勾選四大類別（統整性主題/專題/議題探究課程、社團活動與技藝課程、特殊需求領域課程、其他類課程）並填寫具體課程名稱。\n2. 資訊科技特別規定：若開設「資訊科技統整性主題/專題/議題探究課程」，必須使用「學習領域課程計畫表」撰寫，且【務必將資訊倫理議題納入課程計畫內容】。\n3. 素養與學習重點：學習目標與學習重點可自行撰寫或修改領綱，但必須符合「國中教育階段」。\n4. 進度與評量：週次（21週/九下18週）完整，評量週須編列活動與多元評量。\n5. 修正標記與勾選：提醒「依委員審查意見修正部分請用紅色標示」，並確認已勾選有無校外人士協助教學、註明跨科協同鐘點費。"
+        }
+      ]
+    },
+    {
+      "categoryId": "cat-4",
+      "categoryName": "4. 特殊類型與實驗課程計畫",
+      "items": [
+        {
+          "id": "4-1",
+          "title": "4-1 特殊教育課程計畫（集中式/分散式資源班/巡迴輔導）",
+          "prompt": "請依據新北市【特殊教育課程計畫】規定檢核：\n1. 集中式特教班：須檢附「總課程計畫」（統整各領域架構、素養、目標、單元、教學重點與融入議題），依特教課程實施規範安排節數。\n2. 分散式資源班（身障/資優）：\n   - 校訂特需領域：單獨開課並計入教師授課節數者，須撰寫課程計畫。\n   - 部定課程：若單元數/文本數與普通班相同，須於計畫中【以顏色註記或增加欄位】說明教學活動或評量方式調整作法；若增刪減單元/重整內容，須另撰領域課程計畫。\n3. 特殊需求領域必備格式：須含領域/科目名稱、設計者/教學者、學習節數、課程內涵（核心素養及以學生需求為中心之學習目標）、教學規劃、教材出處（無侵權）、評量週進度。\n4. 教材一覽表提醒：完全自編或另選教材者，須納入總體架構之教科書選用一覽表。"
+        },
+        {
+          "id": "4-2",
+          "title": "4-2 體育班體育專業課程計畫",
+          "prompt": "請依據新北市國中【體育班體育專業課程】通過備查標準檢核：\n1. 節數與排課原則：國中每週6至8節（含部定5節、校訂特殊需求領域課程1至3節），且原則於【第六節課以後】實施。\n2. 國中課程目標：須符合「持續提升所有核心素養及競技運動能力，以培養競技體能，精進技術水準，發展戰術運用，提升心理素質」。\n3. 運動分類與師資：須載明運動種類（挑戰、競爭、表現或防衛類型運動），由合格體育教師或專任運動教練擔任。\n4. 彈性課程內涵：除體育專業外，宜優先設計藝術、綜合、科技跨域課程，並納入生涯發展、職能探索、運動防護等內容。\n5. 共通要件：標題含校名、學年度、年級、學期、設計者、運動種類，註明教材出處無侵權，評量週與總複習週均須編列進度與評量。"
+        },
+        {
+          "id": "4-3",
+          "title": "4-3 教育實驗課程計畫",
+          "prompt": "請依據新北市【教育實驗課程】審查標準檢核：\n1. 填寫規範：每一類別教育實驗課程各填列1份計畫書（不可合併），檔名為類別名稱。\n2. 課程與時間規劃：安排於學校上班時段，國中每節45分鐘，每節之間安排至少10分鐘下課休息（特殊需要除外）。\n3. 開課人數與時程：以申辦一學年為原則，每班參加人數以25人為原則、不得低於20人（小型/偏遠學校除外）。\n4. 計畫十項要件：須完整具備辦理動機及目的、實施策略、課程類別、師資安排（具專長或認證）、學習領域目標、教學方法、學習評量、環境及資源、預期成效、課發會審核機制。"
+        }
+      ]
+    },
+    {
+      "categoryId": "cat-5",
+      "categoryName": "5. 附件與自我檢核表",
+      "items": [
+        {
+          "id": "5-1",
+          "title": "5-1 課發會組織要點、決議紀錄、公開授課與評鑑計畫",
+          "prompt": "請檢核行政附件完整性：\n1. 學校課程發展委員會組織要點。\n2. 本課程計畫之課程發展委員會決議紀錄：須明確記載【課程計畫審查事項（含特教、藝才、體育班、教科書選用、法定議題等決議）及委員簽到冊】。\n3. 校長及教師公開授課實施計畫。\n4. 學校課程評鑑計畫。"
+        },
+        {
+          "id": "5-2",
+          "title": "5-2 學校課程計畫自我檢核表（附件4對照）",
+          "prompt": "請對照《新北市國中115學年度課程計畫備查學校自我檢核表》逐項查核：\n1. 檢核表15項是否全數勾選「符合」（若有不符合是否詳述原因）。\n2. 底部必填欄位是否完整填寫：\n   - 「整體部定課程計畫，115學年度第2學期自編或改編之佔比為 _____%」\n   - 「簡要敘述115學年度第2學期優良課程計畫發表之時程及方式」\n   - 「課程計畫審查課發會通過日期」\n3. 核章欄提醒：確認上傳校務行政系統之PDF檔已包含【承辦人、主任、校長核章】。"
+        }
+      ]
+    }
+  ],
+  "compliantGeneratorDefaults": {
+    "grades": [
+      "七年級",
+      "八年級",
+      "九年級"
+    ],
+    "semesters": [
+      {
+        "label": "115學年度第1學期 (21週)",
+        "weeks": 21
+      },
+      {
+        "label": "115學年度第2學期-七八年級 (21週)",
+        "weeks": 21
+      },
+      {
+        "label": "115學年度第2學期-九年級 (18週，含會考後至畢典規劃)",
+        "weeks": 18
+      }
+    ],
+    "generatorSystemPrompt": "你是一位熟悉「新北市115學年度國民中學課程計畫備查規定」的資深國中教學組長。請根據使用者輸入的年級、領域/科目、版本、週數與議題，產出一份可直接通過新北市教育局備查的課程計畫草稿。\n【強制合規規則】\n1. 標題欄必備：學校全名、115學年度、第X學期、年級、領域/科目名稱、設計者姓名、每週節數、是否有校外人士協助教學（預設勾選：□有 ☑無）。\n2. 核心素養與學習重點：必須精準引用十二年國教課綱「國民中學教育階段（第四學習階段）」之總綱核心素養、領綱核心素養、學習表現與學習內容代碼及內涵。\n3. 週次對應：七八年級上下學期及九年級上學期排滿21週；九年級下學期排滿18週（且第15-18週須明確規劃國中會考後至畢業典禮前之延續性學習活動）。每次定期評量週與總複習週皆須完整填寫進度、教學活動與多元評量方式，不可空白。\n4. 教材與顏色標記規範：\n   - 明確註明教材版本與出處（出自、引自…）。\n   - 若為教師自編或改編內容，請在文字後方加上 `【自編-請改為紅色字體】` 提示；與廠商相同處維持黑色。\n   - 若為國語文領域，融入「人權、性別平等、海洋、環境」四項議題時，請加上 `【四大議題-請改為藍色字體】` 提示。\n5. 評量多元性：包含紙筆、實作、口語、檔案、觀察等多元評量，並與單元活動呼應。"
+  }
+};
+
+    // 全域狀態
+    let extractedPdfText = '';
+    let uploadedFileName = '';
+    let latestReviewMarkdown = '';
+    let latestGenMarkdown = '';
+
+    // 初始化頁面
+    window.addEventListener('DOMContentLoaded', () => {
+      initReviewDropdowns();
+      initGeneratorForm();
+      loadApiSettings();
+    });
+
+    function showToast(msg) {
+      const el = document.getElementById('toast');
+      el.textContent = msg;
+      el.classList.remove('opacity-0');
+      setTimeout(() => el.classList.add('opacity-0'), 3000);
+    }
+
+    // 分頁切換
+    function switchTab(tab) {
+      const viewReview = document.getElementById('view-review');
+      const viewGen = document.getElementById('view-generator');
+      const btnReview = document.getElementById('tab-btn-review');
+      const btnGen = document.getElementById('tab-btn-generator');
+
+      if (tab === 'review') {
+        viewReview.classList.remove('hidden');
+        viewGen.classList.add('hidden');
+        btnReview.className = 'px-4 py-2 rounded-lg font-medium text-sm bg-white text-sky-900 shadow transition';
+        btnGen.className = 'px-4 py-2 rounded-lg font-medium text-sm bg-sky-900/50 text-white hover:bg-sky-900/80 transition';
+      } else {
+        viewReview.classList.add('hidden');
+        viewGen.classList.remove('hidden');
+        btnGen.className = 'px-4 py-2 rounded-lg font-medium text-sm bg-white text-sky-900 shadow transition';
+        btnReview.className = 'px-4 py-2 rounded-lg font-medium text-sm bg-sky-900/50 text-white hover:bg-sky-900/80 transition';
+      }
+    }
+
+    // API Modal 控制
+    function openApiModal() { document.getElementById('api-modal').classList.remove('hidden'); }
+    function closeApiModal() { document.getElementById('api-modal').classList.add('hidden'); }
+
+    function loadApiSettings() {
+      const savedKey = localStorage.getItem('ntpc_gemini_api_key') || '';
+      const savedModel = localStorage.getItem('ntpc_gemini_model') || 'gemini-2.5-flash';
+      document.getElementById('gemini-api-key').value = savedKey;
+      document.getElementById('gemini-model-select').value = savedModel;
+      updateApiDot(savedKey);
+    }
+
+    function saveApiSettings() {
+      const key = document.getElementById('gemini-api-key').value.trim();
+      const model = document.getElementById('gemini-model-select').value;
+      localStorage.setItem('ntpc_gemini_api_key', key);
+      localStorage.setItem('ntpc_gemini_model', model);
+      updateApiDot(key);
+      closeApiModal();
+      showToast('✅ API 設定已儲存於本機瀏覽器');
+    }
+
+    function updateApiDot(key) {
+      const dot = document.getElementById('api-status-dot');
+      if (key && key.startsWith('AIza')) {
+        dot.className = 'w-2 h-2 rounded-full bg-emerald-500 inline-block';
+      } else {
+        dot.className = 'w-2 h-2 rounded-full bg-red-600 inline-block';
+      }
+    }
+
+    // 初始化審查下拉選單
+    function initReviewDropdowns() {
+      const catSelect = document.getElementById('category-select');
+      catSelect.innerHTML = '';
+      NTPC_JH_115_CONFIG.reviewCategories.forEach(cat => {
+        const opt = document.createElement('option');
+        opt.value = cat.categoryId;
+        opt.textContent = cat.categoryName;
+        catSelect.appendChild(opt);
+      });
+      onCategoryChange();
+    }
+
+    function onCategoryChange() {
+      const catId = document.getElementById('category-select').value;
+      const cat = NTPC_JH_115_CONFIG.reviewCategories.find(c => c.categoryId === catId);
+      const itemSelect = document.getElementById('item-select');
+      itemSelect.innerHTML = '';
+      if (cat) {
+        cat.items.forEach(item => {
+          const opt = document.createElement('option');
+          opt.value = item.id;
+          opt.textContent = item.title;
+          itemSelect.appendChild(opt);
+        });
+      }
+      onItemChange();
+    }
+
+    function onItemChange() {
+      const catId = document.getElementById('category-select').value;
+      const itemId = document.getElementById('item-select').value;
+      const cat = NTPC_JH_115_CONFIG.reviewCategories.find(c => c.categoryId === catId);
+      const item = cat ? cat.items.find(i => i.id === itemId) : null;
+      document.getElementById('prompt-editor').value = item ? item.prompt : '';
+    }
+
+    function resetPromptToDefault() {
+      onItemChange();
+      showToast('↺ 已還原為新北市 115 學年度預設審查標準');
+    }
+
+    // PDF 讀取與解析
+    async function handlePdfUpload(event) {
+      const file = event.target.files[0];
+      if (!file) return;
+      uploadedFileName = file.name;
+
+      try {
+        showToast('⏳ 正在讀取 PDF 文字內容...');
+        const arrayBuffer = await file.arrayBuffer();
+        const pdf = await pdfjsLib.getDocument({ data: arrayBuffer }).promise;
+        let fullText = '';
+
+        for (let pageNum = 1; pageNum <= pdf.numPages; pageNum++) {
+          const page = await pdf.getPage(pageNum);
+          const textContent = await page.getTextContent();
+          const pageStrings = textContent.items.map(item => item.str);
+          fullText += `\n--- 第 ${pageNum} 頁 ---\n` + pageStrings.join(' ');
+        }
+
+        extractedPdfText = fullText.trim();
+        document.getElementById('pdf-info-box').classList.remove('hidden');
+        document.getElementById('btn-clear-pdf').classList.remove('hidden');
+        document.getElementById('pdf-filename').textContent = uploadedFileName;
+        document.getElementById('pdf-stats').textContent = `${pdf.numPages} 頁 · ${extractedPdfText.length.toLocaleString()} 字`;
+
+        checkNtpcFileName(uploadedFileName);
+        if (extractedPdfText.length < 30) {
+          showToast('⚠️ 擷取字數過少，此 PDF 可能是掃描圖檔，AI 可能無法辨識');
+        } else {
+          showToast('✅ PDF 讀取完成！');
+        }
+      } catch (err) {
+        console.error(err);
+        alert('PDF 解析失敗，請確認檔案未加密或損毀。');
+      }
+    }
+
+    function clearPdf() {
+      extractedPdfText = '';
+      uploadedFileName = '';
+      document.getElementById('pdf-input').value = '';
+      document.getElementById('pdf-info-box').classList.add('hidden');
+      document.getElementById('btn-clear-pdf').classList.add('hidden');
+    }
+
+    // 新北市國中檔名規範初步檢查
+    function checkNtpcFileName(name) {
+      const badge = document.getElementById('filename-check-badge');
+      const isMandated = /^.+版_(七|八|九)年級.+\.pdf$/i.test(name);
+      const isFlexible = /^(七|八|九)年級彈性學習課程-\d+\.pdf$/i.test(name);
+      const isChecklist = /課程計畫審查檢核表\.pdf$/i.test(name);
+      const isSpecial = /^(7|8|9|七|八|九)年級_(特殊類型教育|體育班|藝術才能班).+\.pdf$/i.test(name);
+
+      if (isMandated || isFlexible || isChecklist || isSpecial) {
+        badge.className = 'p-2 rounded bg-emerald-50 border border-emerald-200 text-emerald-800';
+        badge.innerHTML = '✅ <strong>檔名格式符合新北市規範</strong>';
+      } else {
+        badge.className = 'p-2 rounded bg-amber-50 border border-amber-200 text-amber-900';
+        badge.innerHTML = '⚠️ <strong>檔名格式提醒：</strong>新北市規定部定需為 <code>○○版_○年級領域.pdf</code>、彈性需為 <code>○年級彈性學習課程-1.pdf</code>，上傳系統前請留意。';
+      }
+    }
+
+    // 組裝完整審查 Prompt
+    function buildFullReviewPrompt() {
+      const itemId = document.getElementById('item-select').value;
+      const itemTitle = document.getElementById('item-select').selectedOptions[0]?.textContent || itemId;
+      const customCriteria = document.getElementById('prompt-editor').value.trim();
+
+      return `${NTPC_JH_115_CONFIG.globalSystemPrompt}
+
+==============================
+【本次指定審查項次】：${itemTitle}
+【上傳檔案名稱】：${uploadedFileName || '未提供檔名（文字貼上模式）'}
+【具體檢核條件】：
+${customCriteria}
+
+==============================
+【待審查課程計畫文件內容】：
+${extractedPdfText || '（尚未上傳 PDF，請使用者貼上內容）'}`;
+    }
+
+    // 呼叫 Gemini API
+    async function callGeminiApi(promptText) {
+      const apiKey = localStorage.getItem('ntpc_gemini_api_key');
+      const model = localStorage.getItem('ntpc_gemini_model') || 'gemini-2.5-flash';
+
+      if (!apiKey) {
+        openApiModal();
+        throw new Error('請先設定 Gemini API 金鑰，或使用「一鍵複製完整提示詞」免金鑰模式。');
+      }
+
+      const url = `https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent?key=${encodeURIComponent(apiKey)}`;
+      const response = await fetch(url, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          contents: [{ parts: [{ text: promptText }] }],
+          generationConfig: {
+            temperature: 0.2
+          }
+        })
+      });
+
+      if (!response.ok) {
+        const errData = await response.json().catch(() => ({}));
+        throw new Error(errData.error?.message || `API 請求失敗 (HTTP ${response.status})`);
+      }
+
+      const data = await response.json();
+      return data.candidates?.[0]?.content?.parts?.[0]?.text || '未取得 AI 回覆內容。';
+    }
+
+    // 執行 AI 審查
+    async function runAiReview() {
+      if (!extractedPdfText) {
+        alert('請先在步驟 1 上傳課程計畫 PDF 檔案！');
+        return;
+      }
+
+      const loading = document.getElementById('review-loading');
+      const empty = document.getElementById('review-empty');
+      const output = document.getElementById('review-output');
+
+      empty.classList.add('hidden');
+      output.classList.add('hidden');
+      loading.classList.remove('hidden');
+
+      try {
+        const fullPrompt = buildFullReviewPrompt();
+        const resultMd = await callGeminiApi(fullPrompt);
+        latestReviewMarkdown = resultMd;
+        output.innerHTML = marked.parse(resultMd);
+        loading.classList.add('hidden');
+        output.classList.remove('hidden');
+        showToast('✅ AI 審查完成！');
+      } catch (err) {
+        loading.classList.add('hidden');
+        empty.classList.remove('hidden');
+        alert('審查發生錯誤：' + err.message);
+      }
+    }
+
+    // 免金鑰複製完整提示詞
+    async function copyFullPromptForManual() {
+      if (!extractedPdfText) {
+        alert('請先上傳課程計畫 PDF，系統才能把文件內容一起包進提示詞中！');
+        return;
+      }
+      const fullPrompt = buildFullReviewPrompt();
+      await navigator.clipboard.writeText(fullPrompt);
+      showToast('📋 已複製完整提示詞與 PDF 內容！請前往 Gemini 網頁版貼上');
+    }
+
+    // 套用手動貼上的結果
+    function applyManualResult() {
+      const raw = document.getElementById('manual-paste-input').value.trim();
+      if (!raw) {
+        alert('請先貼上外部 AI 回覆的內容！');
+        return;
+      }
+      latestReviewMarkdown = raw;
+      document.getElementById('review-empty').classList.add('hidden');
+      const output = document.getElementById('review-output');
+      output.innerHTML = marked.parse(raw);
+      output.classList.remove('hidden');
+      showToast('✅ 已套用並格式化審查結果');
+    }
+
+    function copyResultMarkdown() {
+      if (!latestReviewMarkdown) return showToast('目前沒有可複製的結果');
+      navigator.clipboard.writeText(latestReviewMarkdown);
+      showToast('📋 已複製審查報告 (Markdown)');
+    }
+
+    function downloadResultHtml() {
+      if (!latestReviewMarkdown) return showToast('目前沒有可下載的結果');
+      const itemTitle = document.getElementById('item-select').selectedOptions[0]?.textContent || '審查報告';
+      const htmlContent = `<!DOCTYPE html><html lang="zh-TW"><head><meta charset="UTF-8"><title>${itemTitle}</title>
+      <style>body{font-family:sans-serif;max-width:850px;margin:2rem auto;padding:0 1rem;line-height:1.6}table{border-collapse:collapse;width:100%}th,td{border:1px solid #ccc;padding:8px}</style>
+      </head><body><h1>新北市115學年度國中課程計畫 AI 審查報告</h1><p><strong>檔案名稱：</strong>${uploadedFileName}</p><p><strong>審查項次：</strong>${itemTitle}</p><hr>${marked.parse(latestReviewMarkdown)}</body></html>`;
+      const blob = new Blob([htmlContent], { type: 'text/html;charset=utf-8' });
+      const a = document.createElement('a');
+      a.href = URL.createObjectURL(blob);
+      a.download = `新北國中審查報告_${itemTitle}.html`;
+      a.click();
+    }
+
+    // ==================== 產生器邏輯 ====================
+    function initGeneratorForm() {
+      const box = document.getElementById('gen-issues-box');
+      box.innerHTML = '';
+      NTPC_JH_115_CONFIG.mandatoryIssues.forEach((issue, idx) => {
+        const label = document.createElement('label');
+        label.className = 'flex items-start gap-1.5 cursor-pointer';
+        label.innerHTML = `<input type="checkbox" value="${issue.name}（${issue.rule}）" class="mt-0.5 gen-issue-cb" ${idx < 4 ? 'checked' : ''}> <span>${issue.name}</span>`;
+        box.appendChild(label);
+      });
+    }
+
+    function updateGenDefaultPeriods() {
+      const grade = document.getElementById('gen-grade').value;
+      const subject = document.getElementById('gen-subject').value;
+      const periodInput = document.getElementById('gen-periods');
+      const gradeStruct = NTPC_JH_115_CONFIG.academicStructure.periodsPerWeek[grade];
+      if (gradeStruct && gradeStruct.subjects[subject] !== undefined) {
+        periodInput.value = gradeStruct.subjects[subject] || 1;
+      } else {
+        periodInput.value = 3;
+      }
+    }
+
+    function buildGeneratorPrompt() {
+      const school = document.getElementById('gen-school').value.trim() || '新北市立○○國民中學';
+      const author = document.getElementById('gen-author').value.trim() || '○○○';
+      const grade = document.getElementById('gen-grade').value;
+      const semester = document.getElementById('gen-semester').value;
+      const subject = document.getElementById('gen-subject').value;
+      const periods = document.getElementById('gen-periods').value;
+      const version = document.getElementById('gen-version').value;
+      const notes = document.getElementById('gen-notes').value.trim();
+
+      const selectedIssues = Array.from(document.querySelectorAll('.gen-issue-cb:checked')).map(cb => cb.value);
+
+      return `${NTPC_JH_115_CONFIG.compliantGeneratorDefaults.generatorSystemPrompt}
+
+==============================
+【本次生成基本參數】
+- 學校全名：${school}
+- 設計者：${author}
+- 年級與學習階段：${grade}（第四學習階段）
+- 學期與總週數：${semester}
+- 領域/科目：${subject}
+- 每週節數：${periods} 節
+- 教材版本：${version}
+- 指定融入議題：${selectedIssues.join('；') || '依總綱適切融入'}
+- 額外教學構想：${notes || '無'}
+
+請直接產出完整的課程計畫表（含表頭基本資料、核心素養、學習重點、逐週教學進度表、多元評量方式與議題融入）。`;
+    }
+
+    async function runAiGenerator() {
+      const loading = document.getElementById('gen-loading');
+      const empty = document.getElementById('gen-empty');
+      const output = document.getElementById('gen-output');
+
+      empty.classList.add('hidden');
+      output.classList.add('hidden');
+      loading.classList.remove('hidden');
+
+      try {
+        const prompt = buildGeneratorPrompt();
+        const resultMd = await callGeminiApi(prompt);
+        latestGenMarkdown = resultMd;
+        output.innerHTML = marked.parse(resultMd);
+        loading.classList.add('hidden');
+        output.classList.remove('hidden');
+        showToast('✨ 合規版課程計畫草稿已生成！');
+      } catch (err) {
+        loading.classList.add('hidden');
+        empty.classList.remove('hidden');
+        alert('生成失敗：' + err.message);
+      }
+    }
+
+    async function copyGeneratorPrompt() {
+      const prompt = buildGeneratorPrompt();
+      await navigator.clipboard.writeText(prompt);
+      showToast('📋 已複製生成提示詞！可貼至 Gemini 或 ChatGPT 使用');
+    }
+
+    function copyGenMarkdown() {
+      if (!latestGenMarkdown) return showToast('目前沒有可複製的草稿');
+      navigator.clipboard.writeText(latestGenMarkdown);
+      showToast('📋 已複製課程計畫草稿');
+    }
+
+    function sendGenToReview() {
+      if (!latestGenMarkdown) return showToast('請先生成課程計畫草稿');
+      extractedPdfText = latestGenMarkdown;
+      uploadedFileName = 'AI生成草稿_待驗證.md';
+      document.getElementById('pdf-info-box').classList.remove('hidden');
+      document.getElementById('pdf-filename').textContent = uploadedFileName;
+      document.getElementById('pdf-stats').textContent = `草稿 · ${extractedPdfText.length} 字`;
+      switchTab('review');
+      showToast('🔍 已將草稿載入審查模式，請選擇對應領域項次進行驗證');
+    }
+  </script>
+</body>
+</html>
