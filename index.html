@@ -821,13 +821,13 @@
     }
 
     function updateApiDot(key) {
-      const dot = document.getElementById('api-status-dot');
-      if (key && key.startsWith('AIza')) {
-        dot.className = 'w-2 h-2 rounded-full bg-emerald-500 inline-block';
-      } else {
-        dot.className = 'w-2 h-2 rounded-full bg-red-600 inline-block';
-      }
-    }
+  const dot = document.getElementById('api-status-dot');
+  if (key && key.length > 20) {
+    dot.className = 'w-2 h-2 rounded-full bg-emerald-500 inline-block';
+  } else {
+    dot.className = 'w-2 h-2 rounded-full bg-red-600 inline-block';
+  }
+}
 
     // 初始化審查下拉選單
     function initReviewDropdowns() {
