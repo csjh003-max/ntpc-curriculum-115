@@ -9,7 +9,8 @@
   <!-- PDF.js v3.11.174 -->
   <script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js"></script>
   <!-- Marked.js for Markdown Rendering -->
-  <script src="https://cdn.jsdelivr.net/npm/marked/marked.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/marked@12.0.2/marked.min.js"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/dompurify/3.0.6/purify.min.js"></script>
   <style>
     @import url('https://fonts.googleapis.com/css2?family=Noto+Sans+TC:wght@400;500;700&display=swap');
     body {
@@ -49,6 +50,10 @@
       text-align: left;
     }
     .markdown-body th { background-color: #f1f5f9; font-weight: 700; }
+    @media print {
+      header, footer, #toast, #result-actions, details, .lg\:col-span-5 { display: none !important; }
+      body { background: #fff; }
+    }
   </style>
 </head>
 <body class="text-slate-800 min-h-screen flex flex-col">
@@ -81,7 +86,7 @@
   <div class="bg-sky-50 border-b border-sky-200 text-sky-900 text-xs md:text-sm">
     <div class="max-w-7xl mx-auto px-4 py-2 flex flex-wrap items-center justify-between gap-2">
       <div>
-        📌 <strong>新北國中關鍵檢核：</strong> 7-8年級部定30節/彈性3-6節（21週）；9年級部定29節/彈性3-5節（九下18週，上學期須預交會考後規劃）；自編內容需標<strong>紅字</strong>、國語文四大議題標<strong>藍字</strong>。
+        📌 <strong>新北國中關鍵檢核：</strong> 7-8年級部定30節/彈性3-5節（21週）；9年級部定29節/彈性3-6節（九下18週，上學期須預交會考後規劃）；自編內容需標<strong>紅字</strong>、國語文四大議題標<strong>藍字</strong>。
       </div>
       <a href="http://rrcp.ntpc.edu.tw" target="_blank" class="text-sky-700 underline hover:text-sky-900 font-medium">
         前往新北市課程計畫備查資源網 ↗
@@ -122,6 +127,7 @@
               <span class="text-sky-700 font-medium shrink-0" id="pdf-stats">0 頁 · 0 字</span>
             </div>
             <div id="filename-check-badge" class="p-2 rounded bg-amber-50 border border-amber-200 text-amber-900"></div>
+            <div class="pt-1"><div class="font-bold text-slate-700 mb-1">⚡ 本地快速預檢（免 AI、不外傳）</div><ul id="precheck-list" class="space-y-1"></ul></div>
           </div>
         </section>
 
@@ -269,7 +275,7 @@
             <select id="gen-semester" class="w-full rounded-lg border border-slate-300 p-2 text-sm bg-white">
               <option value="115學年度第1學期 (21週)">第1學期 (21週)</option>
               <option value="115學年度第2學期-七八年級 (21週)">第2學期-七八年級 (21週)</option>
-              <option value="115學年度第2學期-九年級 (18週，含第15-18週會考後至畢典規劃)">第2學期-九年級 (18週)</option>
+              <option value="115學年度第2學期-九年級 (18週，含會考後至畢典規劃)">第2學期-九年級 (18週)</option>
             </select>
           </div>
         </div>
@@ -377,10 +383,17 @@
       <div class="space-y-3 text-sm">
         <div>
           <label class="block text-xs font-bold text-slate-600 mb-1">選擇 Gemini 模型</label>
-          <select id="gemini-model-select" class="w-full rounded-lg border border-slate-300 p-2 bg-white">
-            <option value="gemini-2.5-flash">gemini-2.5-flash（推薦：速度快、免費額度高）</option>
-            <option value="gemini-2.5-pro">gemini-2.5-pro（適合超長文件深度審查）</option>
-          </select>
+          <input list="model-list" id="gemini-model-select" class="w-full rounded-lg border border-slate-300 p-2 bg-white text-sm" placeholder="gemini-3.5-flash-lite" />
+          <datalist id="model-list">
+            <option value="gemini-3.5-flash-lite"></option>
+            <option value="gemini-3.5-flash"></option>
+            <option value="gemini-3.5-pro"></option>
+          </datalist>
+        </div>
+
+        <div>
+          <label class="block text-xs font-bold text-slate-600 mb-1">代理端點（選填，管理者部署後填入；填入後免個人金鑰）</label>
+          <input type="url" id="proxy-url" placeholder="https://ntpc-review.xxx.workers.dev" class="w-full rounded-lg border border-slate-300 p-2.5 text-xs" />
         </div>
 
         <div>
@@ -388,7 +401,7 @@
             <label class="text-xs font-bold text-slate-600">Gemini API Key</label>
             <a href="https://aistudio.google.com/app/apikey" target="_blank" class="text-xs text-sky-700 underline font-medium">免費申請金鑰 ↗</a>
           </div>
-          <input type="password" id="gemini-api-key" placeholder="貼上 AIzaSy 開頭的金鑰..." class="w-full rounded-lg border border-slate-300 p-2.5 font-mono text-xs" />
+          <input type="password" id="gemini-api-key" placeholder="貼上 AIzaSy… 或 AQ. 開頭的金鑰..." class="w-full rounded-lg border border-slate-300 p-2.5 font-mono text-xs" />
         </div>
 
         <p class="text-xs text-slate-500 bg-slate-50 p-2.5 rounded-lg border border-slate-200">
@@ -458,9 +471,9 @@
           "健康與體育": 3
         },
         "flexibleMin": 3,
-        "flexibleMax": 6,
+        "flexibleMax": 5,
         "totalMin": 33,
-        "totalMax": 36
+        "totalMax": 35
       },
       "八年級": {
         "mandatedTotal": 30,
@@ -477,9 +490,9 @@
           "健康與體育": 3
         },
         "flexibleMin": 3,
-        "flexibleMax": 6,
+        "flexibleMax": 5,
         "totalMin": 33,
-        "totalMax": 36
+        "totalMax": 35
       },
       "九年級": {
         "mandatedTotal": 29,
@@ -496,9 +509,9 @@
           "健康與體育": 3
         },
         "flexibleMin": 3,
-        "flexibleMax": 5,
+        "flexibleMax": 6,
         "totalMin": 32,
-        "totalMax": 34
+        "totalMax": 35
       }
     },
     "subjectSplitOptions": {
@@ -596,7 +609,7 @@
     "artTalent": "{年級}藝術才能班_({類別名稱}).pdf",
     "sports": "{年級}_體育班_({運動種類名稱}).pdf"
   },
-  "globalSystemPrompt": "你是「新北市115學年度國民中學課程計畫備查審查委員AI助手」。請嚴格依據《新北市115學年度國民中小學課程計畫備查工作實施計畫》、《備查注意事項》及《國中各課程計畫通過備查及評選參考標準》進行專業、客觀且具體的檢核。\n\n【全案共通審查紅線】\n1. 學制與週數：國中為第四學習階段（七、八、九年級）。115學年度上學期21週、下學期21週，惟「九年級下學期為18週」。\n2. 節數規範：七、八年級部定領域30節（國5、本土/手語1、英3、數4、社3、自3、藝3、綜3、科2、健3），校訂彈性3-6節；九年級部定領域29節（無本土語必修），校訂彈性3-5節。\n3. 顏色標記提醒（極重要）：新北市規定部定課程「與廠商相同之處用黑色、教師自編部分用紅色」；校訂課程「依委員審查意見修正部分用紅色」；國語文四大核心議題（人權、性平、海洋、環境）需「以藍色註明」。因PDF純文字擷取可能無法辨識字體顏色，若文字中未見顏色說明，請於審查意見中【明確提醒教師人工核對字體顏色標記】。\n4. 優良計畫反抄襲紅線：所有領域「評選優良課程計畫」均明定「不得與廠商提供之範本相同」。\n5. 校外人士協助教學：每份課程計畫不論是否有校外人士協助教學，皆須進行勾選確認。\n\n【輸出格式要求】\n請以結構化 Markdown 輸出：\n- **審查判定**：✅ 符合備查標準 / ⚠️ 建議修正後通過 / ❌ 未符合必備條件\n- **逐項檢核明細**：條列符合項目與缺失項目（精準指出缺少的欄位、週次或法規依據）\n- **具體修正建議**：直接提供可貼回課程計畫修改的文字範例\n- **人工複核提醒**：提醒字體顏色（紅/藍/黑）、核章或PDF檔名規範。",
+  "globalSystemPrompt": "你是「新北市115學年度國民中學課程計畫備查審查委員AI助手」。請嚴格依據《新北市115學年度國民中小學課程計畫備查工作實施計畫》、《備查注意事項》及《國中各課程計畫通過備查及評選參考標準》進行專業、客觀且具體的檢核。\n\n【全案共通審查紅線】\n1. 學制與週數：國中為第四學習階段（七、八、九年級）。115學年度上學期21週、下學期21週，惟「九年級下學期為18週」。\n2. 節數規範：七、八年級部定領域30節（國5、本土/手語1、英3、數4、社3、自3、藝3、綜3、科2、健3），校訂彈性3-5節；九年級部定領域29節（無本土語必修），校訂彈性3-6節。\n3. 顏色標記提醒（極重要）：新北市規定部定課程「與廠商相同之處用黑色、教師自編部分用紅色」；校訂課程「依委員審查意見修正部分用紅色」；國語文四大核心議題（人權、性平、海洋、環境）需「以藍色註明」。因PDF純文字擷取可能無法辨識字體顏色，若文字中未見顏色說明，請於審查意見中【明確提醒教師人工核對字體顏色標記】。\n4. 優良計畫反抄襲紅線：所有領域「評選優良課程計畫」均明定「不得與廠商提供之範本相同」。\n5. 校外人士協助教學：每份課程計畫不論是否有校外人士協助教學，皆須進行勾選確認。\n\n【輸出格式要求】\n請以結構化 Markdown 輸出：\n- **審查判定**：✅ 符合備查標準 / ⚠️ 建議修正後通過 / ❌ 未符合必備條件\n- **逐項檢核明細**：條列符合項目與缺失項目（精準指出缺少的欄位、週次或法規依據）\n- **具體修正建議**：直接提供可貼回課程計畫修改的文字範例\n- **人工複核提醒**：提醒字體顏色（紅/藍/黑）、核章或PDF檔名規範。",
   "reviewCategories": [
     {
       "categoryId": "cat-1",
@@ -615,7 +628,7 @@
         {
           "id": "1-3",
           "title": "1-3 課程總體架構圖與學習節數分配表",
-          "prompt": "請檢核：\n1. 課程總體架構圖：是否含學校願景、課程願景、課程目標及校訂課程內涵（若有開設特教特需領域或藝才班專長領域，須於校訂課程中敘明）。\n2. 學習節數分配表：七、八年級部定是否為30節（國5、本土/手語1、英3、數4、社3、自3、藝3、綜3、科2、健3）、校訂彈性是否為3-6節；九年級部定是否為29節（無本土語）、校訂彈性是否為3-5節。另確認是否另填寫「七至九年級校訂課程一覽表」。註：特教生特需節數不列入此表。"
+          "prompt": "請檢核：\n1. 課程總體架構圖：是否含學校願景、課程願景、課程目標及校訂課程內涵（若有開設特教特需領域或藝才班專長領域，須於校訂課程中敘明）。\n2. 學習節數分配表：七、八年級部定是否為30節（國5、本土/手語1、英3、數4、社3、自3、藝3、綜3、科2、健3）、校訂彈性是否為3-5節（學習總節數33-35節）；九年級部定是否為29節（無本土語）、校訂彈性是否為3-6節（學習總節數32-35節）。另確認是否另填寫「七至九年級校訂課程一覽表」。註：特教生特需節數不列入此表。"
         },
         {
           "id": "1-4",
@@ -630,7 +643,7 @@
         {
           "id": "1-6",
           "title": "1-6 課程實施說明與課程評鑑規劃",
-          "prompt": "請檢核課程實施與說明是否包含以下四點：\n1. 載明於學校網站首頁設置連結至「新北市國中小課程計畫備查資源網（http://rrcp.ntpc.edu.tw）」。\n2. 說明課發會如何掌握願景、發展校本課程、審議計畫及進行評鑑。\n3. 教師專業學習社群運作（領域教學研究會須含特殊需求領域課程，學習社群須納入特教教師）。\n4. 教師專業研習規劃：須納入「每學年至少3小時之特殊教育專業知能研習（以特教生課程規劃與教學調整為主題）」。\n5. 課程評鑑規劃：是否涵蓋「課程設計」、「課程實施」及「課程效果」三個層面，並載明對象、方式與期程。"
+          "prompt": "請檢核課程實施與說明是否包含以下五點：\n1. 載明於學校網站首頁設置連結至「新北市國中小課程計畫備查資源網（http://rrcp.ntpc.edu.tw）」。\n2. 說明課發會如何掌握願景、發展校本課程、審議計畫及進行評鑑。\n3. 教師專業學習社群運作（領域教學研究會須含特殊需求領域課程，學習社群須納入特教教師）。\n4. 教師專業研習規劃：須納入「每學年至少3小時之特殊教育專業知能研習（以特教生課程規劃與教學調整為主題）」。\n5. 課程評鑑規劃：是否涵蓋「課程設計」、「課程實施」及「課程效果」三個層面，並載明對象、方式與期程。"
         },
         {
           "id": "1-7",
@@ -692,7 +705,7 @@
         {
           "id": "3-1",
           "title": "3-1 彈性學習課程計畫（統整性探究/社團技藝/特需/其他）",
-          "prompt": "請依據新北市115學年度【校訂課程計畫】規範檢核：\n1. 節數與類別：七、八年級總節數3-6節，九年級3-5節。須正確勾選四大類別（統整性主題/專題/議題探究課程、社團活動與技藝課程、特殊需求領域課程、其他類課程）並填寫具體課程名稱。\n2. 資訊科技特別規定：若開設「資訊科技統整性主題/專題/議題探究課程」，必須使用「學習領域課程計畫表」撰寫，且【務必將資訊倫理議題納入課程計畫內容】。\n3. 素養與學習重點：學習目標與學習重點可自行撰寫或修改領綱，但必須符合「國中教育階段」。\n4. 進度與評量：週次（21週/九下18週）完整，評量週須編列活動與多元評量。\n5. 修正標記與勾選：提醒「依委員審查意見修正部分請用紅色標示」，並確認已勾選有無校外人士協助教學、註明跨科協同鐘點費。"
+          "prompt": "請依據新北市115學年度【校訂課程計畫】規範檢核：\n1. 節數與類別：七、八年級總節數3-5節，九年級3-6節。須正確勾選四大類別（統整性主題/專題/議題探究課程、社團活動與技藝課程、特殊需求領域課程、其他類課程）並填寫具體課程名稱。\n2. 資訊科技特別規定：若開設「資訊科技統整性主題/專題/議題探究課程」，必須使用「學習領域課程計畫表」撰寫，且【務必將資訊倫理議題納入課程計畫內容】。\n3. 素養與學習重點：學習目標與學習重點可自行撰寫或修改領綱，但必須符合「國中教育階段」。\n4. 進度與評量：週次（21週/九下18週）完整，評量週須編列活動與多元評量。\n5. 修正標記與勾選：提醒「依委員審查意見修正部分請用紅色標示」，並確認已勾選有無校外人士協助教學、註明跨科協同鐘點費。"
         }
       ]
     },
@@ -754,9 +767,82 @@
         "weeks": 18
       }
     ],
-    "generatorSystemPrompt": "你是一位熟悉「新北市115學年度國民中學課程計畫備查規定」的資深國中教學組長。請根據使用者輸入的年級、領域/科目、版本、週數與議題，產出一份可直接通過新北市教育局備查的課程計畫草稿。\n【強制合規規則】\n1. 標題欄必備：學校全名、115學年度、第X學期、年級、領域/科目名稱、設計者姓名、每週節數、是否有校外人士協助教學（預設勾選：□有 ☑無）。\n2. 核心素養與學習重點：必須精準引用十二年國教課綱「國民中學教育階段（第四學習階段）」之總綱核心素養、領綱核心素養、學習表現與學習內容代碼及內涵。\n3. 週次對應：七八年級上下學期及九年級上學期排滿21週；九年級下學期排滿18週（且第15-18週須明確規劃國中會考後至畢業典禮前之延續性學習活動）。每次定期評量週與總複習週皆須完整填寫進度、教學活動與多元評量方式，不可空白。\n4. 教材與顏色標記規範：\n   - 明確註明教材版本與出處（出自、引自…）。\n   - 若為教師自編或改編內容，請在文字後方加上 `【自編-請改為紅色字體】` 提示；與廠商相同處維持黑色。\n   - 若為國語文領域，融入「人權、性別平等、海洋、環境」四項議題時，請加上 `【四大議題-請改為藍色字體】` 提示。\n5. 評量多元性：包含紙筆、實作、口語、檔案、觀察等多元評量，並與單元活動呼應。"
+    "generatorSystemPrompt": "你是一位熟悉「新北市115學年度國民中學課程計畫備查規定」的資深國中教學組長。請根據使用者輸入的年級、領域/科目、版本、週數與議題，產出一份可直接通過新北市教育局備查的課程計畫草稿。\n【強制合規規則】\n1. 標題欄必備：學校全名、115學年度、第X學期、年級、領域/科目名稱、設計者姓名、每週節數、是否有校外人士協助教學（預設勾選：□有 ☑無）。\n2. 核心素養與學習重點：必須精準引用十二年國教課綱「國民中學教育階段（第四學習階段）」之總綱核心素養、領綱核心素養、學習表現與學習內容代碼及內涵。\n3. 週次對應：七八年級上下學期及九年級上學期排滿21週；九年級下學期排滿18週（且須依學校行事曆，明確規劃國中會考後至畢業典禮前之延續性學習活動，注意事項要求九年級各領域或彈性課程計畫中須呈現其內容）。每次定期評量週與總複習週皆須完整填寫進度、教學活動與多元評量方式，不可空白。\n4. 教材與顏色標記規範：\n   - 明確註明教材版本與出處（出自、引自…）。\n   - 若為教師自編或改編內容，請在文字後方加上 `【自編-請改為紅色字體】` 提示；與廠商相同處維持黑色。\n   - 若為國語文領域，融入「人權、性別平等、海洋、環境」四項議題時，請加上 `【四大議題-請改為藍色字體】` 提示。\n5. 評量多元性：包含紙筆、實作、口語、檔案、觀察等多元評量，並與單元活動呼應。"
   }
 };
+
+    function safeMd(md) { return DOMPurify.sanitize(marked.parse(md)); }
+
+    // 管理者部署 Cloudflare Worker 後，可把網址寫在這裡，全校老師即免輸入金鑰
+    const DEFAULT_PROXY_URL = '';
+
+
+    // ==================== 本地快速預檢（規則式，免 AI）====================
+    const ISSUE_KEYWORDS = {
+      '性別平等':/性別平等|性平/, '人權':/人權/, '環境':/環境教育|環境/, '海洋':/海洋/, '品德':/品德/,
+      '生命':/生命教育|生命/, '法治':/法治/, '科技':/科技/, '資訊':/資訊/, '能源':/能源/, '安全':/安全/,
+      '防災':/防災/, '家庭':/家庭/, '生涯規劃':/生涯/, '多元文化':/多元文化/, '閱讀素養':/閱讀素養|閱讀/,
+      '戶外':/戶外/, '國際':/國際/, '原住民族':/原住民/
+    };
+    const EXPECTED_PERIODS = [['國語文',5],['英語',3],['數學',4],['社會',3],['自然',3],['藝術',3],['綜合',3],['科技',2]];
+
+    function runLocalPrecheck() {
+      const ul = document.getElementById('precheck-list');
+      if (!ul) return;
+      const t = extractedPdfText || '';
+      const name = uploadedFileName || '';
+      const res = [];
+      const add = (lv, msg) => res.push({ lv, msg });
+
+      const grade = (name.match(/(七|八|九)年級/) || t.match(/(七|八|九)年級/) || [])[1];
+      const semM = t.match(/第\s*([12一二])\s*學期/);
+      const sem = semM ? ({ '1': 1, '一': 1, '2': 2, '二': 2 })[semM[1]] : null;
+      const isFlex = /彈性學習|校訂/.test(name + t.slice(0, 600));
+      const isNine2 = grade === '九' && sem === 2;
+      const expectedWeeks = isNine2 ? 18 : 21;
+
+      add(/115/.test(t.slice(0, 800)) ? 'ok' : 'warn', '標題含「115學年度」');
+      add(/國民中學|國中/.test(t.slice(0, 800)) ? 'ok' : 'warn', '標題含學校名稱（國中）');
+      add(grade ? 'ok' : 'warn', grade ? `偵測到年級：${grade}年級${sem ? '、第' + sem + '學期' : ''}` : '未偵測到年級');
+      add(/設計者|教學者|撰寫者/.test(t) ? 'ok' : 'warn', '有「設計者」欄位（須為實際撰寫教師姓名）');
+      add(/校外人士/.test(t) ? 'ok' : 'warn', '有「校外人士協助教學」勾選欄');
+      add(/核心素養/.test(t) ? 'ok' : 'warn', '含核心素養');
+      add(/學習表現/.test(t) && /學習內容/.test(t) ? 'ok' : 'warn', '含學習表現與學習內容');
+      add(/出處|版本|引自|出自/.test(t) ? 'ok' : 'warn', '有註明教材版本或出處');
+      add(/評量/.test(t) ? 'ok' : 'warn', '含評量方式');
+      add(/評量週|定期評量|段考/.test(t) ? 'ok' : 'warn', '有評量週編列');
+      if (!isFlex) add(/複習/.test(t) ? 'ok' : 'info', '有總複習週（部分領域標準要求）');
+
+      // 週次
+      const weeks = [...t.matchAll(/第\s*(\d{1,2})\s*週/g)].map(m => +m[1]);
+      if (weeks.length) {
+        const mx = Math.max(...weeks);
+        add(mx === expectedWeeks ? 'ok' : 'warn', `週次最大值 ${mx}，預期 ${expectedWeeks} 週${isNine2 ? '（九下18週）' : ''}`);
+      } else {
+        add('info', '未偵測到「第N週」格式（若進度表用數字欄位屬正常，請人工確認週數為 ' + expectedWeeks + '）');
+      }
+
+      // 每週節數（僅合科/單一科目時比對）
+      if (!isFlex && !/\((歷史|地理|公民|理化|生物|地球|音樂|視覺|表演|家政|童軍|輔導|健康教育|體育|資訊|生活)/.test(name)) {
+        const exp = (EXPECTED_PERIODS.find(([k]) => name.includes(k)) || [])[1];
+        const found = [...t.matchAll(/每週[^\d]{0,8}(\d+)\s*節|節數[：:\s]*(\d+)/g)].map(m => +(m[1] || m[2]));
+        if (exp && found.length) add(found.includes(exp) ? 'ok' : 'warn', `每週節數偵測值 ${[...new Set(found)].join('/')}，預期 ${exp} 節`);
+      }
+
+      // 議題
+      const hit = Object.entries(ISSUE_KEYWORDS).filter(([, re]) => re.test(t)).map(([k]) => k);
+      add(hit.length >= 3 ? 'ok' : 'warn', `融入議題偵測 ${hit.length}/19 項：${hit.join('、') || '無'}`);
+      if (/國語文/.test(name)) {
+        const four = ['人權', '性別平等', '海洋', '環境'].filter(k => !(ISSUE_KEYWORDS[k] || /./).test(t));
+        add(four.length === 0 ? 'ok' : 'warn', four.length ? `國語文四大議題缺：${four.join('、')}` : '國語文四大議題（人權、性平、海洋、環境）皆有出現');
+      }
+      if (/資訊/.test(name + t.slice(0, 800)) && isFlex) add(/資訊倫理/.test(t) ? 'ok' : 'warn', '資訊科技校訂課程須納入「資訊倫理」議題');
+      if (isNine2) add(/會考/.test(t) ? 'ok' : 'warn', '九下計畫須呈現「會考後至畢業典禮前」活動規劃');
+      add('info', '字體顏色（自編紅／廠商黑／國語文四大議題藍）無法由文字擷取判斷，請人工核對');
+
+      const icon = { ok: '✅', warn: '⚠️', info: 'ℹ️' };
+      ul.innerHTML = res.map(r => `<li class="${r.lv === 'warn' ? 'text-amber-800' : r.lv === 'ok' ? 'text-emerald-800' : 'text-slate-500'}">${icon[r.lv]} ${r.msg}</li>`).join('');
+    }
 
     // 全域狀態
     let extractedPdfText = '';
@@ -804,18 +890,23 @@
 
     function loadApiSettings() {
       const savedKey = localStorage.getItem('ntpc_gemini_api_key') || '';
-      const savedModel = localStorage.getItem('ntpc_gemini_model') || 'gemini-2.5-flash';
+      let savedModel = localStorage.getItem('ntpc_gemini_model') || 'gemini-3.5-flash-lite';
+      if (/^gemini-2\./.test(savedModel)) savedModel = 'gemini-3.5-flash-lite';
       document.getElementById('gemini-api-key').value = savedKey;
       document.getElementById('gemini-model-select').value = savedModel;
-      updateApiDot(savedKey);
+      const px = localStorage.getItem('ntpc_proxy_url') || DEFAULT_PROXY_URL;
+      document.getElementById('proxy-url').value = px;
+      updateApiDot(savedKey || px);
     }
 
     function saveApiSettings() {
       const key = document.getElementById('gemini-api-key').value.trim();
-      const model = document.getElementById('gemini-model-select').value;
+      const model = document.getElementById('gemini-model-select').value.trim() || 'gemini-3.5-flash-lite';
       localStorage.setItem('ntpc_gemini_api_key', key);
       localStorage.setItem('ntpc_gemini_model', model);
-      updateApiDot(key);
+      const px = document.getElementById('proxy-url').value.trim();
+      localStorage.setItem('ntpc_proxy_url', px);
+      updateApiDot(key || px);
       closeApiModal();
       showToast('✅ API 設定已儲存於本機瀏覽器');
     }
@@ -897,6 +988,7 @@
         document.getElementById('pdf-stats').textContent = `${pdf.numPages} 頁 · ${extractedPdfText.length.toLocaleString()} 字`;
 
         checkNtpcFileName(uploadedFileName);
+        runLocalPrecheck();
         if (extractedPdfText.length < 30) {
           showToast('⚠️ 擷取字數過少，此 PDF 可能是掃描圖檔，AI 可能無法辨識');
         } else {
@@ -948,31 +1040,48 @@
 ${customCriteria}
 
 ==============================
+【本地規則預檢結果（僅供參考，請以全文為準）】：
+${Array.from(document.querySelectorAll('#precheck-list li')).map(li => li.textContent).join('\n') || '（無）'}
+
+==============================
 【待審查課程計畫文件內容】：
 ${extractedPdfText || '（尚未上傳 PDF，請使用者貼上內容）'}`;
     }
 
-    // 呼叫 Gemini API
+    // 呼叫 Gemini API（優先使用代理端點，其次個人金鑰）
     async function callGeminiApi(promptText) {
       const apiKey = localStorage.getItem('ntpc_gemini_api_key');
-      const model = localStorage.getItem('ntpc_gemini_model') || 'gemini-2.5-flash';
+      const proxy = (localStorage.getItem('ntpc_proxy_url') || DEFAULT_PROXY_URL || '').replace(/\/$/, '');
+      let model = localStorage.getItem('ntpc_gemini_model') || 'gemini-3.5-flash-lite';
+      if (/^gemini-2\./.test(model)) model = 'gemini-3.5-flash-lite';
 
-      if (!apiKey) {
+      if (!apiKey && !proxy) {
         openApiModal();
         throw new Error('請先設定 Gemini API 金鑰，或使用「一鍵複製完整提示詞」免金鑰模式。');
       }
 
-      const url = `https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent?key=${encodeURIComponent(apiKey)}`;
-      const response = await fetch(url, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          contents: [{ parts: [{ text: promptText }] }],
-          generationConfig: {
-            temperature: 0.2
-          }
-        })
+      const body = JSON.stringify({
+        contents: [{ parts: [{ text: promptText }] }],
+        generationConfig: { temperature: 0.2 }
       });
+      let response;
+      if (proxy) {
+        response = await fetch(proxy, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ model, payload: JSON.parse(body) }) });
+      } else {
+        // 先走 AI Studio 端點（AIza 與 AQ. 金鑰皆適用）；連線失敗時才試 Vertex，並以第一個錯誤訊息為準
+        const studio = `https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent`;
+        const vertex = `https://aiplatform.googleapis.com/v1/publishers/google/models/${model}:generateContent`;
+        const urls = [studio, vertex];
+        let lastErr;
+        for (const u of urls) {
+          try {
+            const r = await fetch(u, { method: 'POST', headers: { 'Content-Type': 'application/json', 'x-goog-api-key': apiKey }, body });
+            if (r.ok || ![400, 401, 403, 404].includes(r.status)) { response = r; break; }
+            if (!response) response = r;
+          } catch (e) { lastErr = e; }
+        }
+        if (!response) throw new Error('無法連線至 Google API（可能被瀏覽器 CORS 擋下）。建議改用「代理端點」，或使用免金鑰複製模式。' + (lastErr ? ' ' + lastErr.message : ''));
+      }
 
       if (!response.ok) {
         const errData = await response.json().catch(() => ({}));
@@ -980,7 +1089,8 @@ ${extractedPdfText || '（尚未上傳 PDF，請使用者貼上內容）'}`;
       }
 
       const data = await response.json();
-      return data.candidates?.[0]?.content?.parts?.[0]?.text || '未取得 AI 回覆內容。';
+      const parts = data.candidates?.[0]?.content?.parts || [];
+      return parts.map(p => p.text || '').join('') || '未取得 AI 回覆內容（可能被安全機制攔截，請改用較短內容或手動模式）。';
     }
 
     // 執行 AI 審查
@@ -1002,7 +1112,7 @@ ${extractedPdfText || '（尚未上傳 PDF，請使用者貼上內容）'}`;
         const fullPrompt = buildFullReviewPrompt();
         const resultMd = await callGeminiApi(fullPrompt);
         latestReviewMarkdown = resultMd;
-        output.innerHTML = marked.parse(resultMd);
+        output.innerHTML = safeMd(resultMd);
         loading.classList.add('hidden');
         output.classList.remove('hidden');
         showToast('✅ AI 審查完成！');
@@ -1034,7 +1144,7 @@ ${extractedPdfText || '（尚未上傳 PDF，請使用者貼上內容）'}`;
       latestReviewMarkdown = raw;
       document.getElementById('review-empty').classList.add('hidden');
       const output = document.getElementById('review-output');
-      output.innerHTML = marked.parse(raw);
+      output.innerHTML = safeMd(raw);
       output.classList.remove('hidden');
       showToast('✅ 已套用並格式化審查結果');
     }
@@ -1050,7 +1160,7 @@ ${extractedPdfText || '（尚未上傳 PDF，請使用者貼上內容）'}`;
       const itemTitle = document.getElementById('item-select').selectedOptions[0]?.textContent || '審查報告';
       const htmlContent = `<!DOCTYPE html><html lang="zh-TW"><head><meta charset="UTF-8"><title>${itemTitle}</title>
       <style>body{font-family:sans-serif;max-width:850px;margin:2rem auto;padding:0 1rem;line-height:1.6}table{border-collapse:collapse;width:100%}th,td{border:1px solid #ccc;padding:8px}</style>
-      </head><body><h1>新北市115學年度國中課程計畫 AI 審查報告</h1><p><strong>檔案名稱：</strong>${uploadedFileName}</p><p><strong>審查項次：</strong>${itemTitle}</p><hr>${marked.parse(latestReviewMarkdown)}</body></html>`;
+      </head><body><h1>新北市115學年度國中課程計畫 AI 審查報告</h1><p><strong>檔案名稱：</strong>${uploadedFileName}</p><p><strong>審查項次：</strong>${itemTitle}</p><hr>${safeMd(latestReviewMarkdown)}</body></html>`;
       const blob = new Blob([htmlContent], { type: 'text/html;charset=utf-8' });
       const a = document.createElement('a');
       a.href = URL.createObjectURL(blob);
@@ -1124,7 +1234,7 @@ ${extractedPdfText || '（尚未上傳 PDF，請使用者貼上內容）'}`;
         const prompt = buildGeneratorPrompt();
         const resultMd = await callGeminiApi(prompt);
         latestGenMarkdown = resultMd;
-        output.innerHTML = marked.parse(resultMd);
+        output.innerHTML = safeMd(resultMd);
         loading.classList.add('hidden');
         output.classList.remove('hidden');
         showToast('✨ 合規版課程計畫草稿已生成！');
@@ -1154,6 +1264,7 @@ ${extractedPdfText || '（尚未上傳 PDF，請使用者貼上內容）'}`;
       document.getElementById('pdf-info-box').classList.remove('hidden');
       document.getElementById('pdf-filename').textContent = uploadedFileName;
       document.getElementById('pdf-stats').textContent = `草稿 · ${extractedPdfText.length} 字`;
+      runLocalPrecheck();
       switchTab('review');
       showToast('🔍 已將草稿載入審查模式，請選擇對應領域項次進行驗證');
     }
